@@ -4,25 +4,25 @@ RESUMO LFW (todos os pares; thresholds por EER/FAR/fixos)
 ======================================================================
 
 ### jeito1 (cru+RGB)
-  genuína média : 0.429
+  genuína média : 0.458
   impostor média: 0.033
-  ataque média  : 0.459
-  EER           : 8.60%
+  ataque média  : 0.470
+  EER           : 3.90%
   threshold      valor       ASR
-  0.45          0.4500     61.5%
-  0.60          0.6000     22.5%
-  EER           0.1291     92.3%
-  FAR1%         0.2072     89.1%
-  FAR0.1%       0.2852     83.6%
+  0.45          0.4500     63.2%
+  0.60          0.6000     23.2%
+  EER           0.1643     93.2%
+  FAR1%         0.2049     91.5%
+  FAR0.1%       0.2802     86.5%
 
 ### jeito2 (alinhado+BGR)
-  genuína média : 0.619
+  genuína média : 0.668
   impostor média: 0.003
-  ataque média  : 0.750
-  EER           : 6.50%
+  ataque média  : 0.762
+  EER           : 0.30%
   threshold      valor       ASR
-  0.45          0.4500     94.7%
-  0.60          0.6000     93.7%
-  EER           0.0982     95.4%
-  FAR1%         0.1562     94.9%
-  FAR0.1%       0.2289     94.8%
+  0.45          0.4500     96.4%
+  0.60          0.6000     95.5%
+  EER           0.1927     96.5%
+  FAR1%         0.1562     96.5%
+  FAR0.1%       0.2543     96.4%

@@ -29,6 +29,7 @@ from baseline_ytf import (get_ytf_identities, generate_pairs, YTF_DATA_DIR,
 from run_swaps_ytf import generate_attack_pairs, NUM_ATTACKS
 from neural_face_swap import swap_pair
 from src import AdaFaceVerifier
+from ytf_anotacoes import ponto_ytf   # centro anotado da pessoa em cada quadro
 from src.utils import get_similarity
 from sklearn.metrics import roc_curve
 
@@ -48,10 +49,10 @@ print(f"device: {verifier.device}")
 # cache de embeddings por caminho de frame -> (emb_j1, emb_j2)
 _emb_cache = {}
 
-def embed_both_from_img(img):
+def embed_both_from_img(img, ref_point=None):
     if img is None:
         return None, None
-    bbox, lmk = verifier.detect(img)
+    bbox, lmk = verifier.detect(img, ref_point)
     if bbox is None and lmk is None:
         return None, None
     e1 = verifier.get_embedding(img, bbox=bbox, align=False)
@@ -60,7 +61,7 @@ def embed_both_from_img(img):
 
 def embed_both_path(path):
     if path not in _emb_cache:
-        _emb_cache[path] = embed_both_from_img(cv2.imread(path))
+        _emb_cache[path] = embed_both_from_img(cv2.imread(path), ponto_ytf(path))
     return _emb_cache[path]
 
 def sample_frames(frames, n=FRAMES_TO_SAMPLE):
@@ -144,7 +145,7 @@ for i, (sn, sv, tn, tv) in enumerate(attack_pairs):
                 cv2.imwrite(out_path, out); n_regen += 1
         if out is None:
             continue
-        o1, o2 = embed_both_from_img(out)
+        o1, o2 = embed_both_from_img(out, ponto_ytf(tf))   # quadro manipulado: anotação do quadro-alvo
         if o1 is not None: swap_e1.append(o1.detach().cpu().numpy() if hasattr(o1, "detach") else np.asarray(o1))
         if o2 is not None: swap_e2.append(o2.detach().cpu().numpy() if hasattr(o2, "detach") else np.asarray(o2))
 

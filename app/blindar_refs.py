@@ -27,6 +27,7 @@ from run_swaps_lfw import get_lfw_identities, generate_swap_pairs, NUM_SWAPS
 from baseline_ytf import get_ytf_identities, YTF_DATA_DIR, FRAMES_TO_SAMPLE
 from run_swaps_ytf import generate_attack_pairs, NUM_ATTACKS
 from src import AdaFaceVerifier
+from ytf_anotacoes import ponto_ytf   # centro anotado da pessoa em cada quadro do YTF
 from src.utils import get_similarity
 from sklearn.metrics import roc_curve
 
@@ -38,14 +39,14 @@ YTF_SWAPS = os.path.join(REPO, "data", "YouTubeFaces", "swaps")
 verifier = AdaFaceVerifier(CFG)
 print(f"device: {verifier.device}")
 
-def emb_img(img):
-    e = verifier.get_embedding(img)          # jeito 2
+def emb_img(img, ref_point=None):
+    e = verifier.get_embedding(img, ref_point=ref_point)          # jeito 2
     return None if e is None else e.cpu().numpy()
 
 _cache = {}
-def emb_path(p):
+def emb_path(p, ref_point=None):
     if p not in _cache:
-        _cache[p] = emb_img(cv2.imread(p))
+        _cache[p] = emb_img(cv2.imread(p), ref_point)
     return _cache[p]
 
 def sample_frames(frames, n=FRAMES_TO_SAMPLE):
@@ -158,8 +159,10 @@ for i, (src_name, src_vid, tgt_name, tgt_vid) in enumerate(ytf_pairs):
     swaps = sorted(glob.glob(os.path.join(YTF_SWAPS, f"swap_{src_name}_{src_vid}_in_{tgt_name}_{tgt_vid}_f*.jpg")))
     if not other_vids or not swaps:
         skip_ytf += 1; continue
-    swap_mean = mean_emb([emb_img(cv2.imread(s)) for s in swaps])
-    ref_mean = mean_emb([emb_path(p) for p in sample_frames(ytf_ids[src_name][other_vids[0]])])
+    tgt_sampled = sample_frames(ytf_ids[tgt_name][tgt_vid])   # f<j> = j-ésimo quadro amostrado do alvo
+    swap_mean = mean_emb([emb_img(cv2.imread(s), ponto_ytf(tgt_sampled[int(s.rsplit('_f', 1)[1].split('.')[0])]))
+                          for s in swaps])
+    ref_mean = mean_emb([emb_path(p, ponto_ytf(p)) for p in sample_frames(ytf_ids[src_name][other_vids[0]])])
     new_ytf.append(get_similarity(swap_mean, ref_mean) if (swap_mean is not None and ref_mean is not None) else None)
     if i >= len(old_ytf_src) or old_ytf_src[i] != src_name:
         ytf_desalinhados += 1

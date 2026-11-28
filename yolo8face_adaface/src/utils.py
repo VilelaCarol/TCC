@@ -73,6 +73,39 @@ detector = YOLO(_YOLO_WEIGHTS)
 
 
 # ==============================================================================
+# Seleção do rosto quando a imagem tem mais de um
+# ==============================================================================
+# "central"  -> rosto cujo centro da caixa está mais próximo do PONTO DE REFERÊNCIA
+#               da pessoa avaliada. Por padrão, esse ponto é o centro da imagem
+#               (a LFW é construída com a pessoa nomeada no centro; numa verificação
+#               real o usuário se enquadra no centro). Quando a base anota onde está
+#               a pessoa em cada quadro (YouTube Faces), o ponto é o centro anotado
+#               (`ref_point`). Regra adotada.
+# "confianca" -> rosto de maior confiança do detector (índice 0 do YOLO). Regra
+#               original, com a qual foi conduzido o cenário ao vivo registrado.
+FACE_SELECT_RULES = ("central", "confianca")
+
+
+def select_face_index(boxes_xyxy, img_shape, rule: str = "central", ref_point=None) -> int:
+    """Índice do rosto escolhido entre as caixas (N,4) xyxy, segundo `rule`.
+
+    `ref_point` = (x, y) da pessoa avaliada; None -> centro da imagem.
+    Ignorado pela regra "confianca".
+    """
+    if rule not in FACE_SELECT_RULES:
+        raise ValueError(f"regra de seleção desconhecida: {rule!r} (use {FACE_SELECT_RULES})")
+    boxes = np.asarray(boxes_xyxy, dtype=np.float64).reshape(-1, 4)
+    if rule == "confianca" or len(boxes) <= 1:
+        return 0
+    if ref_point is None:
+        h, w = img_shape[:2]
+        ref_point = (w / 2.0, h / 2.0)
+    cx = (boxes[:, 0] + boxes[:, 2]) / 2.0
+    cy = (boxes[:, 1] + boxes[:, 3]) / 2.0
+    return int(np.argmin((cx - ref_point[0]) ** 2 + (cy - ref_point[1]) ** 2))
+
+
+# ==============================================================================
 # Pré-processamento
 # ==============================================================================
 def preprocess_image(img_bgr: np.ndarray) -> torch.Tensor:

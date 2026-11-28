@@ -45,3 +45,49 @@ O §3.5 diz que, durante a gravação, a atacante não vê indicação de simila
 sessões. A regra do §3.5 vale para a condição por câmera virtual e foi cumprida na
 coleta oficial (ver item 1). A monografia descreve corretamente as duas condições e
 trata o retorno à atacante na condição emulada como ameaça à validade.
+
+## 4. Regra de seleção do rosto alterada depois da coleta
+
+**O que mudou.** Quando uma imagem tem mais de um rosto, o sistema escolhia o de maior
+confiança do detector (índice 0 do YOLOv8-Face). Depois da coleta, a regra passou a
+ser o rosto mais próximo do ponto que identifica a pessoa avaliada: o centro da
+imagem (a LFW é construída com a pessoa nomeada no centro) ou, quando a base anota a
+posição da pessoa em cada quadro, o centro anotado (YouTube Faces)
+(`yolo8face_adaface/configs/config.yaml`, chave `face_select: central`). O `app/vcam_verificador.py`, que produziu o resultado
+oficial desta coleta, não foi alterado e mantém a regra original.
+
+**Como o defeito foi achado.** Na revisão da linha de base da LFW, 223 dos 3.000 pares
+genuínos eram rejeitados no limiar de FAR 1%, 184 deles com similaridade no nível de
+impostor (abaixo de 0,08). A inspeção mostrou que, em fotografias com mais de uma
+pessoa, a regra de maior confiança escolhia com frequência a pessoa errada. A nova
+regra foi escolhida pela linha de base (pares genuínos e impostores reais, sem
+ataque), como o alinhamento por cinco pontos. Foram comparadas quatro regras:
+
+| Regra | EER LFW | EER YTF |
+|---|---|---|
+| maior confiança (original) | 6,50% | 4,20% |
+| mais próximo do centro da imagem | 0,30% | 9,14% |
+| maior rosto | 0,55% | 6,66% |
+| mais próximo do centro anotado pela base | — | 3,56% |
+
+Nenhuma regra puramente geométrica é a melhor nas duas bases; a adotada segue a
+definição de cada base sobre quem é a pessoa avaliada.
+
+**Efeito sobre esta coleta.**
+- Limiar de operação (FAR 1%): permanece 0,1562 com a regra nova.
+- Limiar de FAR 0,1%: passa de 0,2289 para 0,2543. As 15 sessões de ataque continuam
+  aceitas (menor mediana: 0,379) e as 15 de controle continuam rejeitadas (maior quadro
+  isolado: 0,138).
+- Todos os quadros recebidos pelo sistema-alvo tinham um único rosto (11.803 quadros),
+  e as duas regras coincidem quando há um só rosto.
+- As fotografias de referência das 15 identidades gravadas produzem o mesmo vetor
+  sob as duas regras (verificado), de modo que os resultados desta coleta são idênticos
+  sob qualquer uma delas.
+- As duas reprovações no critério de validade (§3.1) decorreram desse defeito:
+  `Steve_Waugh` (0,100 com a regra original; 0,680 com a nova) e `Kamal_Kharrazi`
+  (−0,023; 0,828). Sob a regra nova, `Steve_Waugh` seria válido e não haveria
+  substituição; `Amanda_Beard` entrou pela regra vigente no momento da coleta.
+
+**Decisão.** A análise principal desta coleta continua sendo a registrada, com a regra
+original. A regra nova entra como análise de sensibilidade, e não altera nenhum
+veredito.

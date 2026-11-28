@@ -159,11 +159,14 @@ def detect_and_crop_face(yolo_model, img_bgr, target_size=(112, 112)):
     Detecta face com YOLOv8 e retorna a face recortada como RGB.
     Usa o detector interno da nova API para consistência.
     """
-    from src.utils import detector as yolo_detector
-    
+    from src.utils import detector as yolo_detector, select_face_index
+
     results = yolo_detector(img_bgr, verbose=False)[0]
     if len(results.boxes) > 0:
-        box = results.boxes.xyxy[0].cpu().numpy().astype(int)
+        xyxy = results.boxes.xyxy.cpu().numpy()
+        # mesma regra de seleção do AdaFaceVerifier (configs/config.yaml: face_select)
+        i = select_face_index(xyxy, img_bgr.shape, _get_verifier().face_select)
+        box = xyxy[i].astype(int)
         face_img = img_bgr[max(0, box[1]):min(img_bgr.shape[0], box[3]),
                            max(0, box[0]):min(img_bgr.shape[1], box[2])]
         face_img = cv2.resize(face_img, target_size)

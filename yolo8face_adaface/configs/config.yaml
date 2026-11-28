@@ -10,6 +10,14 @@ yolo:
   weights: model_weights/yolov8n-face.pt             # relativo a yolo8face_adaface/
 
 face_size: 112
+
+# Seleção do rosto quando a imagem tem mais de um (ver src/utils.py):
+#   central   -> mais próximo do ponto de referência da pessoa avaliada: o centro da
+#                imagem, ou o centro anotado pela base quando ela fornece (YouTube
+#                Faces, ver app/ytf_anotacoes.py). Regra adotada.
+#   confianca -> maior confiança do detector (regra original; o cenário ao vivo
+#                registrado foi conduzido com ela, e o vcam_verificador.py a mantém)
+face_select: central
 thresholds:
   low: 0.45
   high: 0.60

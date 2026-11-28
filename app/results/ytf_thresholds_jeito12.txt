@@ -4,25 +4,25 @@ RESUMO YTF (todos os pares; thresholds por EER/FAR/fixos)
 ======================================================================
 
 ### jeito1 (cru+RGB)
-  genuína média : 0.410
+  genuína média : 0.417
   impostor média: 0.049
-  ataque média  : 0.479
-  EER           : 9.12%
+  ataque média  : 0.476
+  EER           : 8.82%
   threshold      valor       ASR
-  0.45          0.4500     63.8%
-  0.60          0.6000     21.6%
-  EER           0.1499     96.5%
-  FAR1%         0.2601     91.3%
-  FAR0.1%       0.3712     78.7%
+  0.45          0.4500     64.6%
+  0.60          0.6000     21.2%
+  EER           0.1524     96.1%
+  FAR1%         0.2593     90.4%
+  FAR0.1%       0.3712     78.4%
 
 ### jeito2 (alinhado+BGR)
-  genuína média : 0.544
+  genuína média : 0.554
   impostor média: 0.005
-  ataque média  : 0.700
-  EER           : 4.20%
+  ataque média  : 0.690
+  EER           : 3.56%
   threshold      valor       ASR
-  0.45          0.4500     96.6%
-  0.60          0.6000     89.6%
-  EER           0.1144     98.2%
-  FAR1%         0.1615     98.1%
-  FAR0.1%       0.2173     97.7%
+  0.45          0.4500     96.2%
+  0.60          0.6000     88.4%
+  EER           0.1183     97.9%
+  FAR1%         0.1648     97.6%
+  FAR0.1%       0.2230     97.1%

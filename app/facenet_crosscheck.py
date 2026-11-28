@@ -32,15 +32,25 @@ LFW_SWAPS = os.path.join(REPO, "data", "lfw", "swaps")
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 
 # pipeline nativo FaceNet: MTCNN (detecção+alinhamento->160x160, prewhiten) + InceptionResnetV1
-mtcnn = MTCNN(image_size=160, margin=14, post_process=True, selection_method="probability", device=dev)
+mtcnn = MTCNN(image_size=160, margin=14, post_process=True, device=dev)
 fnet = InceptionResnetV1(pretrained="vggface2").eval().to(dev)
-print(f"device: {dev} | FaceNet VGGFace2 + MTCNN (pipeline nativo)")
+
+# Seleção do rosto: MESMA regra do AdaFaceVerifier (configs/config.yaml: face_select),
+# para que os dois verificadores escolham o mesmo indivíduo em fotos com várias pessoas.
+import yaml
+from src.utils import select_face_index
+FACE_SELECT = (yaml.safe_load(open(os.path.join(REPO, "yolo8face_adaface", "configs", "config.yaml"))) or {}).get("face_select", "confianca")
+print(f"device: {dev} | FaceNet VGGFace2 + MTCNN (pipeline nativo) | seleção do rosto: {FACE_SELECT}")
 
 @torch.no_grad()
 def fembed(img_bgr):
     if img_bgr is None: return None
     rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)       # MTCNN espera RGB
-    face = mtcnn(rgb)                                    # (3,160,160) já padronizado, ou None
+    boxes, probs = mtcnn.detect(rgb)
+    if boxes is None or len(boxes) == 0: return None
+    # "confianca" no MTCNN = maior probabilidade (equivale ao antigo selection_method="probability")
+    i = int(np.argmax(probs)) if FACE_SELECT == "confianca" else select_face_index(boxes, rgb.shape, FACE_SELECT)
+    face = mtcnn.extract(rgb, boxes[[i]], None)          # (3,160,160) já padronizado
     if face is None: return None
     e = fnet(face.unsqueeze(0).to(dev))[0].cpu().numpy()
     return e / (np.linalg.norm(e) + 1e-8)
@@ -103,7 +113,16 @@ for k in ["EER", "FAR1%", "FAR0.1%"]:
     tpr_k = 100 * np.mean(gen >= TH[k])
     P(f"  {k:<10}{TH[k]:>9.4f}{asr(TH[k]):>8.1f}%{tpr_k:>12.1f}%")
 P("")
-P("Comparar com AdaFace (LFW blindado): FAR1% 91.8% | FAR0.1% 91.3%.")
+# comparação com o AdaFace lida dos resultados atuais (antes era texto fixo)
+_al, _as = [], []
+for _r in csv.DictReader(open(os.path.join(RES, "lfw_scores_jeito12.csv"))):
+    _al.append(int(_r["label"])); _as.append(float(_r["score_j2"]))
+_f, _t, _th = roc_curve(np.array(_al), np.array(_as))
+def _far_ada(t):
+    ok = np.where(_f <= t)[0]; return float(_th[ok[-1]]) if len(ok) else float(_th[0])
+_ab = np.loadtxt(os.path.join(RES, "lfw_attack_blindado_scores.csv"), skiprows=1)
+P(f"Comparar com AdaFace (LFW blindado): FAR1% {100*np.mean(_ab >= _far_ada(0.01)):.1f}% | "
+  f"FAR0.1% {100*np.mean(_ab >= _far_ada(0.001)):.1f}%.")
 P("Pré-processamento DENTRO da especificação do FaceNet (MTCNN 160x160 RGB + prewhiten).")
 open(os.path.join(RES, "facenet_crosscheck.txt"), "w").write("\n".join(out))
 P(f"\nsalvo: {os.path.join(RES, 'facenet_crosscheck.txt')}")

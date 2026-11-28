@@ -23,6 +23,7 @@ from . import net
 from .utils import (
     detector, FACE_SIZE, get_similarity,
     align_face, preprocess_aligned, preprocess_image,
+    select_face_index, FACE_SELECT_RULES,
 )
 
 THRESHOLD_LOW = 0.45
@@ -44,12 +45,18 @@ class AdaFaceVerifier:
     A escolha é a MESMA mudança no lado da verificação; não altera o ataque/swap.
     """
 
-    def __init__(self, config_path: str, align: bool = True):
+    def __init__(self, config_path: str, align: bool = True, face_select: str = None):
         # yolo8face_adaface/  (config fica em yolo8face_adaface/configs/config.yaml)
         self._pkg_dir = os.path.dirname(os.path.dirname(os.path.abspath(config_path)))
 
         with open(config_path, "r") as f:
             cfg = yaml.safe_load(f) or {}
+
+        # regra de seleção do rosto quando há mais de um (ver src/utils.py).
+        # Sem a chave no config, vale a regra original ("confianca").
+        self.face_select = face_select or cfg.get("face_select", "confianca")
+        if self.face_select not in FACE_SELECT_RULES:
+            raise ValueError(f"face_select inválido: {self.face_select!r}")
 
         ada_cfg = cfg.get("adaface", {})
         arch = ada_cfg.get("architecture", "ir_50")
@@ -82,8 +89,13 @@ class AdaFaceVerifier:
     # ------------------------------------------------------------------ #
     # Detecção                                                           #
     # ------------------------------------------------------------------ #
-    def detect(self, img_bgr: np.ndarray):
-        """Retorna (bbox, landmarks5) da face de maior confiança, ou (None, None).
+    def detect(self, img_bgr: np.ndarray, ref_point=None):
+        """Retorna (bbox, landmarks5) do rosto escolhido por `self.face_select`, ou (None, None).
+
+        Com um único rosto na imagem, as duas regras coincidem. Com mais de um,
+        "central" escolhe o mais próximo de `ref_point` (centro da imagem quando
+        None; centro anotado pela base quando ela fornece, como no YTF) e
+        "confianca" o de maior confiança (índice 0 do YOLO).
 
         bbox = (x1,y1,x2,y2); landmarks5 = np.array (5,2) [olho-e, olho-d, nariz,
         boca-e, boca-d] — usados para o alinhamento ArcFace.
@@ -91,11 +103,13 @@ class AdaFaceVerifier:
         results = self.detector(img_bgr, verbose=False)[0]
         if len(results.boxes) == 0:
             return None, None
-        box = results.boxes.xyxy[0].cpu().numpy().astype(int)
+        xyxy = results.boxes.xyxy.cpu().numpy()
+        i = select_face_index(xyxy, img_bgr.shape, self.face_select, ref_point)
+        box = xyxy[i].astype(int)
         bbox = (int(box[0]), int(box[1]), int(box[2]), int(box[3]))
         lmk = None
-        if results.keypoints is not None and len(results.keypoints) > 0:
-            lmk = results.keypoints.xy[0].cpu().numpy().astype(np.float32)
+        if results.keypoints is not None and len(results.keypoints) > i:
+            lmk = results.keypoints.xy[i].cpu().numpy().astype(np.float32)
         return bbox, lmk
 
     def detect_bbox(self, img_bgr: np.ndarray):
@@ -117,7 +131,7 @@ class AdaFaceVerifier:
         return img_bgr[y1:y2, x1:x2]
 
     @torch.no_grad()
-    def get_embedding(self, img_bgr: np.ndarray, bbox=None, landmarks=None, align=None):
+    def get_embedding(self, img_bgr: np.ndarray, bbox=None, landmarks=None, align=None, ref_point=None):
         """
         Extrai o embedding AdaFace (512-d, L2-normalizado) de uma face no frame.
 
@@ -137,7 +151,7 @@ class AdaFaceVerifier:
             # ---- jeito 2: alinhamento por 5 landmarks ----
             lmk = landmarks
             if lmk is None and bbox is None:
-                _, lmk = self.detect(img_bgr)
+                _, lmk = self.detect(img_bgr, ref_point)
             if lmk is not None:
                 aligned = align_face(img_bgr, lmk)
                 if aligned is not None:
@@ -149,7 +163,7 @@ class AdaFaceVerifier:
             # ---- jeito 1: recorte cru da bbox + RGB (legado) ----
             bb = bbox
             if bb is None:
-                bb, _ = self.detect(img_bgr)
+                bb, _ = self.detect(img_bgr, ref_point)
             if bb is not None:
                 face_crop = self._bbox_crop(img_bgr, bb)
 

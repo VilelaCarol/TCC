@@ -31,6 +31,7 @@ from baseline_ytf import (get_ytf_identities, generate_pairs, YTF_DATA_DIR,
                           NUM_GENUINE_PAIRS, NUM_IMPOSTOR_PAIRS, FRAMES_TO_SAMPLE)
 from run_swaps_ytf import generate_attack_pairs, NUM_ATTACKS
 from src import AdaFaceVerifier
+from ytf_anotacoes import ponto_ytf   # centro anotado da pessoa em cada quadro
 from src.utils import align_face, FACE_SIZE
 from sklearn.metrics import roc_curve
 
@@ -69,11 +70,11 @@ def embed(face112_bgr, color):
     e = F.normalize(e, p=2, dim=1)
     return e[0].cpu().numpy()
 
-def faces_112(img_bgr):
+def faces_112(img_bgr, ref_point=None):
     """(crop_bgr_112, aligned_bgr_112) — detecta 1x; None quando não dá."""
     if img_bgr is None:
         return None, None
-    bbox, lmk = verifier.detect(img_bgr)
+    bbox, lmk = verifier.detect(img_bgr, ref_point)
     crop = None
     if bbox is not None:
         c = verifier._bbox_crop(img_bgr, bbox)
@@ -82,15 +83,15 @@ def faces_112(img_bgr):
     aligned = align_face(img_bgr, lmk) if lmk is not None else None
     return crop, aligned
 
-def embs_from_img(img_bgr):
-    crop, aligned = faces_112(img_bgr)
+def embs_from_img(img_bgr, ref_point=None):
+    crop, aligned = faces_112(img_bgr, ref_point)
     return {"A_cru_RGB": embed(crop, "RGB"), "B_cru_BGR": embed(crop, "BGR"),
             "C_ali_RGB": embed(aligned, "RGB"), "D_ali_BGR": embed(aligned, "BGR")}
 
 _cache = {}
 def embs_path(path):
     if path not in _cache:
-        _cache[path] = embs_from_img(cv2.imread(path))
+        _cache[path] = embs_from_img(cv2.imread(path), ponto_ytf(path))
     return _cache[path]
 
 def sample_frames(frames, n=FRAMES_TO_SAMPLE):
@@ -99,10 +100,10 @@ def sample_frames(frames, n=FRAMES_TO_SAMPLE):
         return [frames[i] for i in idx]
     return frames
 
-def video_means(frame_paths=None, from_imgs=None):
+def video_means(frame_paths=None, from_imgs=None, pts=None):
     """Média normalizada por condição. from_imgs = lista de imagens (swaps) OU None."""
     if from_imgs is not None:
-        items = [embs_from_img(im) for im in from_imgs]
+        items = [embs_from_img(im, None if pts is None else pts[k]) for k, im in enumerate(from_imgs)]
     else:
         items = [embs_path(p) for p in sample_frames(frame_paths)]
     acc = {k: [] for k in COND}
@@ -130,7 +131,7 @@ for person, vids in identities.items():
         img = cv2.imread(fp)
         if img is None:
             continue
-        bbox, lmk = verifier.detect(img)
+        bbox, lmk = verifier.detect(img, ponto_ytf(fp))
         if bbox is None:
             continue
         vis = img.copy()
@@ -177,7 +178,7 @@ for i, (sn, sv, tn, tv) in enumerate(attack_pairs):
     if not sframes or not tframes:
         continue
     sampled = sample_frames(tframes)
-    swap_imgs = []
+    swap_imgs, swap_pts = [], []
     for j, tf in enumerate(sampled):
         out_path = os.path.join(SWAPS_DIR, f"swap_{sn}_{sv}_in_{tn}_{tv}_f{j}.jpg")
         im = cv2.imread(out_path) if os.path.exists(out_path) else None
@@ -188,10 +189,10 @@ for i, (sn, sv, tn, tv) in enumerate(attack_pairs):
             src_ref = cv2.imread(sframes[len(sframes) // 2]); tgt = cv2.imread(tf)
             im = _swapper(src_ref, tgt) if (src_ref is not None and tgt is not None) else None
         if im is not None:
-            swap_imgs.append(im)
+            swap_imgs.append(im); swap_pts.append(ponto_ytf(tf))   # anotação do quadro-alvo
     if not swap_imgs:
         continue
-    sw = video_means(None, from_imgs=swap_imgs)
+    sw = video_means(None, from_imgs=swap_imgs, pts=swap_pts)
     src_m = video_means(sframes)
     for k in COND:
         if sw[k] is not None and src_m[k] is not None:
