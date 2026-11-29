@@ -28,7 +28,7 @@ LFW_SWAPS = os.path.join(REPO, "data", "lfw", "swaps")
 THR = 0.1562  # FAR@1% do LFW (ponto de operação)
 rng = random.Random(42)
 
-v = AdaFaceVerifier(os.path.join(REPO, "yolo8face_adaface", "configs", "config.yaml"))
+v = AdaFaceVerifier(os.path.join(REPO, "yolo8face_adaface", "configs", "config.yaml"), face_select="central")  # regra de seleção do rosto das bases LFW/YTF (ver config.yaml)
 print(f"device: {v.device}")
 ids = get_lfw_identities(LFW_DIR)
 names = list(ids.keys())

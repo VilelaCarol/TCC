@@ -2,9 +2,13 @@
 """
 Figuras da monografia (reprodutíveis a partir dos CSVs do repositório, sem GPU).
 ==============================================================================
-Reproduz as três figuras do Capítulo 5 no mesmo desenho usado na monografia:
+Reproduz as figuras feitas só a partir dos CSVs, no mesmo desenho da monografia:
 
-  fig1_roc.png        — ROC da linha de base (LFW e YTF, jeito 2), eixo de FAR em
+  fig_limiar_calibrado.png — Figura 1: (a) calibração do limiar em FAR 1% só com os
+                        impostores da linha de base da LFW; (b) o mesmo limiar
+                        aplicado a impostores, genuínos e ataques (ref. blindada).
+                        Fonte: lfw_scores_jeito12.csv, lfw_attack_blindado_scores.csv
+  fig1_roc.png       — ROC da linha de base (LFW e YTF, jeito 2), eixo de FAR em
                         escala log; círculo = FAR 1%, quadrado = FAR 0,1%.
                         Fonte: lfw_scores_jeito12.csv, ytf_scores_jeito12.csv
   fig2_asr.png        — ASR x limiar sob referência blindada; pontos de operação
@@ -113,7 +117,6 @@ def fig1_roc():
     ax.yaxis.set_major_formatter(FuncFormatter(virgula))
     ax.set_xlabel("Taxa de falsos aceites (%)")
     ax.set_ylabel("Taxa de aceitação genuína (%)")
-    ax.set_title("O sistema separa bem genuínos de impostores nas duas bases")
     ax.legend(loc="lower right", fontsize=9.5)
     fig.tight_layout()
     out = os.path.join(OUT, "fig1_roc.png"); fig.savefig(out, facecolor="white"); plt.close(fig)
@@ -139,7 +142,6 @@ def fig2_asr():
     ax.xaxis.set_major_formatter(FuncFormatter(lambda x, p: virgula(x, nd=1)))
     ax.set_xlabel("Limiar de decisão (similaridade do cosseno)")
     ax.set_ylabel("Taxa de sucesso de ataque (%)")
-    ax.set_title("A taxa medida depende de onde o limiar é colocado")
     ax.legend(loc="lower left", bbox_to_anchor=(0.02, 0.28), fontsize=10)
     fig.tight_layout()
     out = os.path.join(OUT, "fig2_asr.png"); fig.savefig(out, facecolor="white"); plt.close(fig)
@@ -193,7 +195,6 @@ def fig3_tempo_real():
     ax.text(-0.14, -0.75, "região de rejeição", color="#888", fontsize=10)
     ax.text(thr + 0.012, -0.75, "limiar de operação (FAR 1%)", color=VERDE, fontsize=10)
     ax.set_xlabel("Mediana da similaridade na sessão")
-    ax.set_title("Por câmera virtual: todo ataque é aceito; nenhum controle é")
     ax.legend(loc="upper right", fontsize=9.5)
     fig.tight_layout()
     out = os.path.join(OUT, "fig3_tempo_real.png"); fig.savefig(out, facecolor="white"); plt.close(fig)
@@ -202,5 +203,63 @@ def fig3_tempo_real():
           f"menor ataque {min(atq.values()):.3f} x maior controle {max(imp.values()):.3f}; "
           f"identidades com condição emulada sobreposta: {sum(n in emul for n in atq)}")
 
+# ================================================================ FIG limiar calibrado
+def fig_limiar_calibrado():
+    """Figura 1 da monografia: (a) calibração do limiar só com os impostores da
+    linha de base da LFW; (b) o mesmo limiar aplicado a genuínos e ataques
+    (referência blindada). Fonte: lfw_scores_jeito12.csv, lfw_attack_blindado_scores.csv."""
+    imp, gen = lfw_sc[lfw_lab == 0], lfw_sc[lfw_lab == 1]
+    t, t01 = L["far1"], L["far01"]
+    far_t = 100 * np.mean(imp >= t)
+    acc = (100 * np.mean(imp >= t), 100 * np.mean(gen >= t), 100 * np.mean(lfw_blind >= t))
+
+    fig, (a, b) = plt.subplots(2, 1, figsize=(7.4, 6.6), gridspec_kw={"height_ratios": [1, 1.45], "hspace": 0.5})
+    xfmt = FuncFormatter(lambda x, p: virgula(x, nd=1))
+
+    # (a) calibração
+    ts = np.linspace(-0.25, 1.0, 1001)
+    a.plot(ts, [100 * np.mean(imp >= x) for x in ts], color="#444", lw=2)
+    a.axhline(1, color="#999", lw=1, ls=":")
+    a.text(0.995, 1.25, "1%", color="#999", fontsize=8.5, ha="right", va="bottom", transform=a.get_yaxis_transform())
+    a.axvline(t, color=VERDE, lw=2)
+    a.plot(t, far_t, "o", color=VERDE, ms=7, zorder=5)
+    a.annotate(f"limiar de operação\nτ = {br(t, 4)}  (FAR ≤ 1%)", xy=(t, far_t), xytext=(0.43, 4.6),
+               color=VERDE, fontsize=9, arrowprops=dict(arrowstyle="-", color=VERDE, lw=0.9))
+    a.text(-0.235, 9.6, "com τ menor, mais de\n1% dos impostores\nseria aceito", color="#666", fontsize=8.5, va="top")
+    a.set_xlim(-0.25, 1.0); a.set_ylim(0, 10)
+    a.set_yticks([0, 1, 2, 4, 6, 8, 10])
+    a.xaxis.set_major_formatter(xfmt)
+    a.set_xlabel("limiar τ"); a.set_ylabel("impostores aceitos (%)")
+    a.set_title("a) Calibração: τ é escolhido só com os impostores da linha de base", fontsize=10)
+
+    # (b) aplicação
+    bins = np.arange(-0.25, 1.0 + 1e-9, 0.025)
+    b.axvspan(-0.25, t, color="#efefef", zorder=0)
+    for dados, nome, borda, preench in [(imp, "impostores", "#555555", "#d9d9d9"),
+                                         (gen, "genuínos", AZUL, "#cddbe9"),
+                                         (lfw_blind, "ataques (referência blindada)", VERMELHO, "#f1c6c1")]:
+        w = np.full(len(dados), 100.0 / len(dados))
+        b.hist(dados, bins=bins, weights=w, histtype="stepfilled", color=preench, alpha=0.55, zorder=2)
+        b.hist(dados, bins=bins, weights=w, histtype="step", color=borda, lw=1.6, zorder=3, label=nome)
+    b.axvline(t, color=VERDE, lw=2, zorder=4)
+    ytop = b.get_ylim()[1]
+    b.text(-0.24, ytop * 0.97, "rejeição", color="#999", fontsize=8.5, va="top")
+    b.text(t + 0.012, ytop * 0.97, "aceitação", color=VERDE, fontsize=8.5, va="top")
+    b.text(t + 0.035, ytop * 0.83, "aceitos (s ≥ τ):\n"
+           f"impostores: {br(acc[0], 1)}%\ngenuínos: {br(acc[1], 1)}%\nataques (ASR): {br(acc[2], 1)}%",
+           fontsize=8.5, va="top", color="#333")
+    b.set_xlim(-0.25, 1.0); b.set_ylim(0, ytop)
+    b.xaxis.set_major_formatter(xfmt)
+    b.yaxis.set_major_formatter(FuncFormatter(lambda y, p: virgula(y)))   # vírgula decimal
+    b.set_xlabel("similaridade do cosseno s"); b.set_ylabel("pares (%)")
+    b.legend(loc="upper right", fontsize=8.5, bbox_to_anchor=(1.0, 1.0))
+    b.set_title("b) Aplicação: o mesmo τ decide as tentativas genuínas e as de ataque", fontsize=10)
+
+    out = os.path.join(OUT, "fig_limiar_calibrado.png")
+    fig.savefig(out, facecolor="white", bbox_inches="tight"); plt.close(fig)
+    print(f"fig_limiar_calibrado: {out}  τFAR1%={t:.4f} (FAR efetiva {far_t:.2f}%), τFAR0,1%={t01:.4f}; "
+          f"aceitos: impostores {acc[0]:.1f}%, genuínos {acc[1]:.1f}%, ataques {acc[2]:.1f}% "
+          f"(n imp={len(imp)}, gen={len(gen)}, atq={len(lfw_blind)})")
+
 if __name__ == "__main__":
-    fig1_roc(); fig2_asr(); fig3_tempo_real()
+    fig_limiar_calibrado(); fig1_roc(); fig2_asr(); fig3_tempo_real()

@@ -14,10 +14,14 @@ face_size: 112
 # Seleção do rosto quando a imagem tem mais de um (ver src/utils.py):
 #   central   -> mais próximo do ponto de referência da pessoa avaliada: o centro da
 #                imagem, ou o centro anotado pela base quando ela fornece (YouTube
-#                Faces, ver app/ytf_anotacoes.py). Regra adotada.
-#   confianca -> maior confiança do detector (regra original; o cenário ao vivo
-#                registrado foi conduzido com ela, e o vcam_verificador.py a mantém)
-face_select: central
+#                Faces, ver app/ytf_anotacoes.py). Regra adotada nas bases LFW e YTF:
+#                os scripts dessas bases a pedem explicitamente
+#                (AdaFaceVerifier(..., face_select="central")).
+#   confianca -> maior confiança do detector. Regra original e PADRÃO, para que os
+#                scripts do cenário ao vivo registrado (gerar_plano_vcam,
+#                controle_intraclasse, realtime_live_attack, vcam_atacante,
+#                vcam_verificador) se comportem exatamente como foram usados.
+face_select: confianca
 thresholds:
   low: 0.45
   high: 0.60

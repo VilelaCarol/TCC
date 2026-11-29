@@ -35,11 +35,10 @@ dev = "cuda" if torch.cuda.is_available() else "cpu"
 mtcnn = MTCNN(image_size=160, margin=14, post_process=True, device=dev)
 fnet = InceptionResnetV1(pretrained="vggface2").eval().to(dev)
 
-# Seleção do rosto: MESMA regra do AdaFaceVerifier (configs/config.yaml: face_select),
+# Seleção do rosto: MESMA regra dos scripts de LFW/YTF do AdaFace (face_select="central"),
 # para que os dois verificadores escolham o mesmo indivíduo em fotos com várias pessoas.
-import yaml
 from src.utils import select_face_index
-FACE_SELECT = (yaml.safe_load(open(os.path.join(REPO, "yolo8face_adaface", "configs", "config.yaml"))) or {}).get("face_select", "confianca")
+FACE_SELECT = "central"
 print(f"device: {dev} | FaceNet VGGFace2 + MTCNN (pipeline nativo) | seleção do rosto: {FACE_SELECT}")
 
 @torch.no_grad()

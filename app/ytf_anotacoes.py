@@ -11,7 +11,7 @@ YOLOv8-Face: em quadros de um rosto só, o centro anotado fica a ~5 px do centro
 detectado; tomando (x, y) como canto, a distância seria ~56 px).
 
 Quando o quadro tem mais de um rosto, o AdaFaceVerifier escolhe o detectado mais
-próximo desse ponto (regra `face_select: central` com `ref_point`). Nos quadros
+próximo desse ponto (regra face_select="central" com `ref_point`). Nos quadros
 manipulados, usa-se a anotação do quadro-alvo original: o FaceFusion devolve o
 quadro com a mesma geometria.
 """

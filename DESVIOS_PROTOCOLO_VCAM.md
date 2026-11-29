@@ -52,9 +52,16 @@ trata o retorno à atacante na condição emulada como ameaça à validade.
 confiança do detector (índice 0 do YOLOv8-Face). Depois da coleta, a regra passou a
 ser o rosto mais próximo do ponto que identifica a pessoa avaliada: o centro da
 imagem (a LFW é construída com a pessoa nomeada no centro) ou, quando a base anota a
-posição da pessoa em cada quadro, o centro anotado (YouTube Faces)
-(`yolo8face_adaface/configs/config.yaml`, chave `face_select: central`). O `app/vcam_verificador.py`, que produziu o resultado
-oficial desta coleta, não foi alterado e mantém a regra original.
+posição da pessoa em cada quadro, o centro anotado (YouTube Faces).
+
+A regra nova vale só para as avaliações nas bases LFW e YTF: os scripts dessas bases a
+pedem explicitamente (`AdaFaceVerifier(..., face_select="central")`). O padrão em
+`yolo8face_adaface/configs/config.yaml` continua sendo a regra original
+(`face_select: confianca`), de modo que os scripts deste protocolo
+(`app/gerar_plano_vcam.py`, `app/controle_intraclasse.py`, `app/vcam_atacante.py`,
+`app/vcam_verificador.py`) e o da condição emulada (`app/realtime_live_attack.py`) se
+comportam exatamente como foram usados, tanto na seleção do rosto nos quadros quanto
+na referência cadastrada. Nenhum deles foi editado.
 
 **Como o defeito foi achado.** Na revisão da linha de base da LFW, 223 dos 3.000 pares
 genuínos eram rejeitados no limiar de FAR 1%, 184 deles com similaridade no nível de
@@ -87,6 +94,14 @@ definição de cada base sobre quem é a pessoa avaliada.
   `Steve_Waugh` (0,100 com a regra original; 0,680 com a nova) e `Kamal_Kharrazi`
   (−0,023; 0,828). Sob a regra nova, `Steve_Waugh` seria válido e não haveria
   substituição; `Amanda_Beard` entrou pela regra vigente no momento da coleta.
+
+**Condição emulada (coleta anterior, fora deste protocolo).** A sessão de
+`Steve_Waugh` foi conduzida contra a referência com o rosto da outra pessoa, escolhido
+pela regra original. Os registros dessa sessão guardam apenas a similaridade contra
+esse rosto, e não os quadros nem os vetores, de modo que o veredito dela sob a regra
+nova não pode ser recalculado. A afirmação de que a troca de regra não altera nenhum
+resultado vale, portanto, para esta coleta por câmera virtual; na condição emulada,
+vale para as outras 14 sessões.
 
 **Decisão.** A análise principal desta coleta continua sendo a registrada, com a regra
 original. A regra nova entra como análise de sensibilidade, e não altera nenhum

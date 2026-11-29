@@ -22,13 +22,15 @@ Red teaming de um sistema de **verificação facial** contra ataques de **deepfa
 
 | Cenário | Verificador | ASR @ FAR 1% | ASR @ FAR 0.1% | Obs. |
 |---|---|---|---|---|
-| **LFW** (foto) | AdaFace | **91.8%** | 91.3% | 3000 ataques |
-| **YTF** (vídeo) | AdaFace | **87.7%** | 84.3% | 616 ataques (ver descartes no GUIA) |
-| **LFW** (cross-check) | **FaceNet** (VGGFace2) | **87.9%** | 83.7% | ataque transfere p/ outra família |
+| **LFW** (foto) | AdaFace | **96.0%** | 95.7% | 3000 ataques |
+| **YTF** (vídeo) | AdaFace | **87.3%** | 83.8% | 616 ataques (ver descartes no GUIA) |
+| **LFW** (cross-check) | **FaceNet** (VGGFace2) | **91.9%** | 87.4% | ataque transfere p/ outra família |
 | **Tempo real** (webcam, emulada) | AdaFace | **100%** | 100% | 15 sessões (unidade = sessão); 14 válidas, 1 excluída; controle impostor 0/15 |
 | **Tempo real** (câmera virtual) | AdaFace | **100%** | 100% | 15 sessões por câmera virtual (v4l2loopback); **15/15** ataques, **0/15** controle; detecção 100%; canal ≈ emulado (ver GUIA §8.7) |
 
-Leitura detalhada e tabela self × blindado: `app/results/tabela_final_blindada.txt` e GUIA §5. Limiares fixos 0.45/0.60 **não** são o ponto de operação (rejeitariam 29–55% dos usuários legítimos); por isso o número reportado é calibrado por FAR.
+Leitura detalhada e tabela self × blindado: `app/results/tabela_final_blindada.txt` e GUIA §5. Limiares fixos 0.45/0.60 **não** são o ponto de operação (em 0.60 rejeitariam 24–53% dos usuários legítimos); por isso o número reportado é calibrado por FAR.
+
+**Seleção do rosto (correção de 28/11/2026):** em imagens com mais de uma pessoa, o rosto avaliado na LFW e no YTF é o mais próximo do ponto que identifica a pessoa (centro da imagem na LFW; centro anotado pela base no YTF). A regra anterior (maior confiança do detector) cadastrava a pessoa errada em parte das fotos da LFW. Detalhes no GUIA §8.8; todos os números antes → depois em `app/results/correcao_selecao_rosto.md`. O cenário ao vivo registrado não muda.
 
 ## Como rodar (resumo — detalhes e tempos/VRAM no GUIA §4)
 
@@ -41,8 +43,10 @@ Leitura detalhada e tabela self × blindado: `app/results/tabela_final_blindada.
 N_BASE_EACH=500 N_ATTACK=300 .venv/bin/python app/ablation_ytf.py
 # Blindagem (referência separada) + figura
 .venv/bin/python app/blindar_refs.py && .venv/bin/python app/figura_distribuicoes.py
-# Figuras da monografia (ROC, ASR×limiar, e fig3 = tempo real por câmera virtual c/ emulada sobreposta) — só CPU, lê os CSVs
+# Figuras da monografia (calibração do limiar, ROC, ASR×limiar, e fig3 = tempo real por câmera virtual c/ emulada sobreposta) — só CPU, lê os CSVs
 .venv/bin/python app/figuras_monografia.py
+# Figuras com imagens (exemplos LFW, Steve_Waugh, controles, alinhamento, pose, série temporal) — app/results/figuras_qualitativas/
+.venv/bin/python app/figuras_qualitativas.py
 # Segundo verificador (FaceNet)
 .venv/bin/python app/facenet_crosscheck.py
 # Tempo real (webcam) — abre http://localhost:8080/

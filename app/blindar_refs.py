@@ -36,7 +36,7 @@ RESULTS = os.path.join(REPO, "app", "results")
 LFW_SWAPS = os.path.join(REPO, "data", "lfw", "swaps")
 YTF_SWAPS = os.path.join(REPO, "data", "YouTubeFaces", "swaps")
 
-verifier = AdaFaceVerifier(CFG)
+verifier = AdaFaceVerifier(CFG, face_select="central")  # regra de seleção do rosto das bases LFW/YTF (ver config.yaml)
 print(f"device: {verifier.device}")
 
 def emb_img(img, ref_point=None):

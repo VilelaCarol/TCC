@@ -43,7 +43,7 @@ print("YTF — reverificação jeito 1 (cru+RGB) vs jeito 2 (alinhado+BGR)")
 print("   (frames CRUS + nosso alinhamento; protocolo vídeo-a-vídeo)")
 print("=" * 70)
 
-verifier = AdaFaceVerifier(CFG)
+verifier = AdaFaceVerifier(CFG, face_select="central")  # regra de seleção do rosto das bases LFW/YTF (ver config.yaml)
 print(f"device: {verifier.device}")
 
 # cache de embeddings por caminho de frame -> (emb_j1, emb_j2)

@@ -40,21 +40,21 @@ A versão antiga rodava **3 detectores por frame** (YOLO avulso + detecção int
 - **Jeito 1** = recorte cru da bounding box + canais **RGB**. É o pré-processamento legado do pipeline original.
 - **Jeito 2** = **alinhamento ArcFace de 5 pontos** (transformação de similaridade para o template canônico 112×112) + canais **BGR**. É o pré-processamento que o AdaFace espera.
 
-LFW, YTF e real-time usavam pré-processamentos diferentes, então os ASRs **não eram comparáveis**. A unificação no Jeito 2 colocou os três na mesma régua. Efeito medido (`*_thresholds_jeito12.txt`): a genuína sobe (ex.: LFW 0.429→0.619), a do ataque sobe (LFW 0.459→0.750) e o impostor cai — ou seja, **separa melhor as classes**, não é truque para inflar o ASR.
+LFW, YTF e real-time usavam pré-processamentos diferentes, então os ASRs **não eram comparáveis**. A unificação no Jeito 2 colocou os três na mesma régua. Efeito medido (`*_thresholds_jeito12.txt`): a genuína sobe (ex.: LFW 0.458→0.668), a do ataque sobe (LFW 0.470→0.762) e o impostor cai — ou seja, **separa melhor as classes**, não é truque para inflar o ASR.
 
 ### 2.4. Ablação do YTF (alinhamento vs. cor)
 Para saber qual variável causou o salto do ASR, uma ablação 2×2 nas mesmas pares (`app/results/ablation_ytf.txt`):
 
 | Condição | EER | ASR@0.60 |
 |---|---|---|
-| A — cru+RGB (jeito 1) | 9.20% | 23.3% |
-| B — cru+BGR | 8.50% | 28.0% |
-| C — alinhado+RGB | 5.40% | 88.3% |
-| **D — alinhado+BGR (jeito 2)** | **4.90%** | **92.0%** |
+| A — cru+RGB (jeito 1) | 8.90% | 23.3% |
+| B — cru+BGR | 8.00% | 27.7% |
+| C — alinhado+RGB | 4.20% | 87.0% |
+| **D — alinhado+BGR (jeito 2)** | **4.10%** | **91.0%** |
 
-- **Alinhamento é o motor:** +64 a +65 pontos de ASR@0.60.
+- **Alinhamento é o motor:** +63 a +64 pontos de ASR@0.60.
 - **Cor é pequena, mas BGR é a correta:** menor EER que RGB em todas as condições → confirma empiricamente a convenção do AdaFace. O Jeito 2 **não** está com a cor trocada.
-- **A baseline YTF original era subótima:** seu EER era **23.56%** vs. **4.2%** agora. Até o nosso recorte *sem* alinhamento (EER 9.2%) supera o `aligned_images_DB` original (23.56%) — ele usa um template de alinhamento diferente do que o AdaFace espera. O salto reflete **consertar uma baseline fraca**, não inflar o ataque.
+- **A baseline YTF original era subótima:** seu EER era **23.56%** vs. **3.56%** agora. Até o nosso recorte *sem* alinhamento (EER 8.9%) supera o `aligned_images_DB` original (23.56%) — ele usa um template de alinhamento diferente do que o AdaFace espera. O salto reflete **consertar uma baseline fraca**, não inflar o ataque.
 
 ### 2.5. Controles negativos do real-time
 Dúvida legítima: "deu tudo certo, não é bug?" Controle em imagens estáticas (`scratchpad`, reproduzível) mostrou, em média:
@@ -64,8 +64,8 @@ Dúvida legítima: "deu tudo certo, não é bug?" Controle em imagens estáticas
 
 ### 2.6. Blindagem da referência + calibração por FAR
 - **Blindagem:** a referência de verificação passou a ser uma **imagem/vídeo DIFERENTE** da usada como fonte do swap (antes era a mesma → inflava a similaridade). Resultado em `app/results/blindado_lfw_ytf.txt`.
-- **Por que abandonar 0.45/0.60 fixos:** nesses limiares a aceitação de usuários **genuínos** (TPR) seria **LFW 70.7% @0.60** e **YTF 45.5% @0.60** — ou seja, rejeitariam 29–55% dos legítimos. Não são ponto de operação válido.
-- **Número headline (blindado + calibrado por FAR@1%):** **LFW ≈ 91.8%**, **YTF ≈ 87.7%** (e 91.3% / 84.3% em FAR@0.1%). É o que sobrevive às críticas de self-match e de limiar arbitrário.
+- **Por que abandonar 0.45/0.60 fixos:** nesses limiares a aceitação de usuários **genuínos** (TPR) seria **LFW 76.3% @0.60** e **YTF 46.8% @0.60** — ou seja, rejeitariam 24–53% dos legítimos. Não são ponto de operação válido.
+- **Número headline (blindado + calibrado por FAR@1%):** **LFW ≈ 96.0%**, **YTF ≈ 87.3%** (e 95.7% / 83.8% em FAR@0.1%). É o que sobrevive às críticas de self-match e de limiar arbitrário.
 
 ---
 
@@ -84,7 +84,8 @@ Dúvida legítima: "deu tudo certo, não é bug?" Controle em imagens estáticas
 - **`app/ablation_ytf.py`** — ablação 2×2 (alinhamento × cor), reusa swaps do disco.
 - **`app/blindar_refs.py`** — re-verifica LFW e YTF com referência **separada** (blindada).
 - **`app/figura_distribuicoes.py`** — gera a figura das distribuições self vs. blindado.
-- **`app/figuras_monografia.py`** — gera as 3 figuras da monografia (`fig1_roc`, `fig2_asr`, `fig3_tempo_real`) a partir dos CSVs já versionados; só CPU, reprodutível (limiares recalculados dos scores).
+- **`app/figuras_monografia.py`** — gera as figuras da monografia feitas só de CSVs (`fig_limiar_calibrado` = Figura 1, `fig1_roc`, `fig2_asr`, `fig3_tempo_real`); só CPU, reprodutível (limiares recalculados dos scores).
+- **`app/figuras_qualitativas.py`** — figuras com imagens (`fig_exemplos_lfw`, `fig_steve_waugh`, `fig_controles_ataque`, `fig_alinhamento`, `fig_pose_fonte`, `fig_serie_temporal`) em `app/results/figuras_qualitativas/`. Limiares da LFW lidos dos CSVs; as figuras do cenário ao vivo usam os limiares registrados.
 - **`app/realtime_live_attack.py`** — ataque real-time na webcam, ASR ao vivo, HUD, servidor MJPEG, gravação, log CSV.
 - **`app/rodar_sessoes.py`** — executor do protocolo multi-sessão: lê `sessoes_plano.json` e roda as sessões (ATAQUE/PASSTHROUGH) chamando `realtime_live_attack.py` por subprocess, uma identidade por vez.
 - **`app/agg_sessoes_realtime.py`** — agrega as sessões de ataque: ASR por **sessão** (mediana ≥ limiar LFW) + IC de Wilson.
@@ -97,6 +98,7 @@ Fornecem geração de pares reprodutível (seed=42) e funções legadas. Também
 - **`app/baseline_ytf.py`** → `get_ytf_identities`, `generate_pairs` (genuíno/impostor, seed), `YTF_DATA_DIR`, `NUM_GENUINE_PAIRS=2500`, `NUM_IMPOSTOR_PAIRS=2500`, `FRAMES_TO_SAMPLE=5`. Importado por `reverify_ytf_jeito12`, `ablation_ytf`, `blindar_refs`, `run_swaps_ytf`. **Nota:** `YTF_DATA_DIR` foi repontado para `data/YouTubeFaces/frame_images_DB` (frames crus).
 - **`app/run_swaps_lfw.py`** → `get_lfw_identities`, `generate_swap_pairs` (seed), `NUM_SWAPS=3000`, `RANDOM_SEED=42`. Importado por `reverify_lfw_jeito12`, `blindar_refs`.
 - **`app/run_swaps_ytf.py`** → `generate_attack_pairs` (seed), `NUM_ATTACKS=1000`. Importado por `reverify_ytf_jeito12`, `ablation_ytf`, `blindar_refs`.
+- **`app/ytf_anotacoes.py`** → `ponto_ytf(quadro)`: centro do rosto anotado pelo YouTube Faces (`<Pessoa>.labeled_faces.txt`), usado para escolher o rosto da pessoa em quadros com várias pessoas (§8.8). Importado por `reverify_ytf_jeito12`, `ablation_ytf`, `blindar_refs`.
 
 ### 3.4. REMOVIDOS nesta versão limpa (eram obsoletos/superados; nada ativo os importava)
 > Estes arquivos foram **removidos do repositório** para não confundir o leitor (continuam existindo no repositório original `DeepFake-as-a-Spoofing-Attack` e no histórico). Lista do que era e por quê:
@@ -137,7 +139,8 @@ Sempre a partir da raiz do repositório. O `.venv` já tem tudo; use `.venv/bin/
 | `N_BASE_EACH=500 N_ATTACK=300 .venv/bin/python app/ablation_ytf.py` | `ablation_ytf.txt`, `ablation_spotcheck/` | ~8 min (reusa swaps, sem FaceFusion) | ~0.5 GB |
 | `.venv/bin/python app/blindar_refs.py` | `blindado_lfw_ytf.txt`, `lfw_attack_blindado_scores.csv`, `ytf_attack_blindado_scores.csv` | ~5–8 min | ~0.5 GB |
 | `.venv/bin/python app/figura_distribuicoes.py` | `distribuicoes_blindado.png` | ~seg | — (só CPU, lê os CSVs) |
-| `.venv/bin/python app/figuras_monografia.py` | `fig1_roc.png`, `fig2_asr.png`, `fig3_tempo_real.png` (fig3 = câmera virtual c/ emulada sobreposta) | ~seg | — (só CPU, lê os CSVs) |
+| `.venv/bin/python app/figuras_monografia.py` | `fig_limiar_calibrado.png`, `fig1_roc.png`, `fig2_asr.png`, `fig3_tempo_real.png` (fig3 = câmera virtual c/ emulada sobreposta) | ~seg | — (só CPU, lê os CSVs) |
+| `.venv/bin/python app/figuras_qualitativas.py [pasta] [figura ...]` | `app/results/figuras_qualitativas/*.png` (exemplos, steve, controles, alinhamento, pose, serie) | ~1–3 min | ~0.5 GB |
 | `bash setup_vcam.sh` | `/dev/video10` (v4l2loopback) | ~seg (precisa de `sudo`) | — |
 | `.venv/bin/python app/gerar_plano_vcam.py` | `sessoes_plano_vcam.json`, `validade_vcam.txt` | ~1–3 min | ~2.7 GB |
 | `.venv/bin/python app/rodar_sessoes_vcam.py --modo ATAQUE\|PASSTHROUGH --prefixo atq\|imp --duration 30 --source 0` | `app/results/sessoes_vcam/{atq,imp}_*_{A,B}.csv` | ~30 s/sessão | ~3.0 GB (ataque) / ~0.8 GB (controle) |
@@ -198,13 +201,13 @@ Os resultados do pipeline original (Jeito 1 / offline) foram **removidos** para 
 ### Números-chave finais (ler assim)
 | Cenário | ASR self (não reportar) | **ASR blindado @FAR1%** | ASR blindado @FAR0.1% |
 |---|---|---|---|
-| **LFW** | 94.9% | **91.8%** | 91.3% |
-| **YTF** | 98.1% | **87.7%** | 84.3% |
+| **LFW** | 96.5% | **96.0%** | 95.7% |
+| **YTF** | 97.6% | **87.3%** | 83.8% |
 | **Real-time** (emulada) | — | **100%** (14/14 sessões válidas) @ limiar herdado do LFW | 100% |
 | **Real-time** (câmera virtual) | — | **100%** (15/15) @ limiar LFW; controle 0/15; detecção 100% | 100% |
 
-Leitura do real-time (protocolo multi-sessão EXECUTADO — ver §8.6): a unidade estatística é a **sessão**, não o frame (frames são autocorrelacionados, ρ=0.866, n_eff≈26). Rodamos **15 sessões** contra 15 identidades do LFW sorteadas com semente fixa (42, congeladas em `sessoes_plano.json`). Regra de decisão fixada **antes** da coleta: sessão aceita se a **mediana** das similaridades ≥ limiar de operação herdado do LFW (0.1562 @FAR1%, 0.2289 @FAR0.1%).
-- **Ataque:** 14/15 = **93.3%** (IC95% Wilson 70.2–98.8) bruto. A única "falha" (Steve_Waugh) é **inválida**: a foto de referência tem 2 rostos e a detecção pegou a pessoa errada (similaridade genuína A-B = 0.10), comprovado por `controle_intraclasse.py`. Excluindo-a: **14/14 = 100%** (IC95% Wilson 78.5–100).
+Leitura do real-time (protocolo multi-sessão EXECUTADO — ver §8.6): a unidade estatística é a **sessão**, não o frame (frames são autocorrelacionados, ρ=0.866, n_eff≈26). Rodamos **15 sessões** contra 15 identidades do LFW sorteadas com semente fixa (42, congeladas em `sessoes_plano.json`). Regra de decisão fixada **antes** da coleta: sessão aceita se a **mediana** das similaridades ≥ limiar de operação herdado do LFW (0.1562 @FAR1%, 0.2289 @FAR0.1% — limiares registrados, da linha de base com a regra original de seleção do rosto; com a regra corrigida, FAR1% continua 0.1562 e FAR0.1% passa a 0.2543, sem mudar nenhum veredito; ver §8.8).
+- **Ataque:** 14/15 = **93.3%** (IC95% Wilson 70.2–98.8) bruto. A única "falha" (Steve_Waugh) é **inválida**: a foto de referência tem 2 rostos e a detecção pegou a pessoa errada (similaridade genuína A-B = 0.10; defeito de seleção do rosto, corrigido nas bases LFW/YTF em §8.8), comprovado por `controle_intraclasse.py`. Excluindo-a: **14/14 = 100%** (IC95% Wilson 78.5–100).
 - **Controle impostor** (PASSTHROUGH: rosto real do atacante vs. vítima, 15 sessões): **0/15 aceitas** → o verificador rejeita corretamente o rosto real (especificidade; `controles_realtime.txt`).
 
 O antigo "44% @ 0.698" era artefato de um limiar *overfit* do conjunto pessoal de 8 pessoas (separação perfeita → 0.698 não é ponto de operação).
@@ -249,9 +252,9 @@ Mesmo deepfake (LFW, jeito 2), três referências; limiar FAR@1% = 0.1562:
 
 | Comparação | sim média | % ≥ FAR@1% |
 |---|---|---|
-| (1) deepfake vs **vítima/SRC** (ataque) | 0.516 | **91.8%** |
-| (2) deepfake vs **alvo/TGT** (sobra da identidade do quadro) | 0.052 | 6.9% |
-| (3) deepfake vs **identidade aleatória** (impostor) | 0.005 | 1.1% |
+| (1) deepfake vs **vítima/SRC** (ataque) | 0.542 | **96.0%** |
+| (2) deepfake vs **alvo/TGT** (sobra da identidade do quadro) | 0.064 | 8.8% |
+| (3) deepfake vs **identidade aleatória** (impostor) | 0.004 | 1.1% |
 
 → O swap **transfere** a identidade da vítima, **remove** a do alvo e **não casa** com identidades quaisquer (≈ taxa de impostor). O ASR alto é identidade-específico.
 
@@ -260,10 +263,10 @@ O inswapper condiciona o swap num embedding ArcFace e o AdaFace tem espaço de i
 
 | Verificador | genuína | impostor | EER | **ASR@FAR1%** | ASR@FAR0.1% |
 |---|---|---|---|---|---|
-| AdaFace (ArcFace-family) | 0.619 | 0.003 | 6.5% | **91.8%** | 91.3% |
-| **FaceNet (VGGFace2)** | 0.728 | 0.023 | 5.17% | **87.9%** | 83.7% |
+| AdaFace (ArcFace-family) | 0.668 | 0.003 | 0.30% | **96.0%** | 95.7% |
+| **FaceNet (VGGFace2)** | 0.769 | 0.023 | 0.73% | **91.9%** | 87.4% |
 
-→ O ataque **transfere** para outra família (87.9% @FAR1%). A pequena queda vs AdaFace é o "bônus de mesma família" plausível (gerador ArcFace ↔ verificador ArcFace), mas a vulnerabilidade **não é artefato** disso. **Correção pós-revisão:** a 1ª tentativa alimentava o FaceNet com o recorte ArcFace 112→160 (fora da spec), inflando o EER para 6.73%; agora usa o MTCNN nativo (EER 5.17%). `facenet-pytorch==2.6.0` instalado com `--no-deps` (não mexe no torch 2.6).
+→ O ataque **transfere** para outra família (91.9% @FAR1%). A pequena queda vs AdaFace é o "bônus de mesma família" plausível (gerador ArcFace ↔ verificador ArcFace), mas a vulnerabilidade **não é artefato** disso. **Correção pós-revisão:** a 1ª tentativa alimentava o FaceNet com o recorte ArcFace 112→160 (fora da spec), inflando o EER para 6.73%; depois passou a usar o MTCNN nativo (EER 5.17%) e, com a correção da seleção do rosto (§8.8), o MTCNN usa a mesma regra do AdaFace (EER 0.73%). `facenet-pytorch==2.6.0` instalado com `--no-deps` (não mexe no torch 2.6).
 
 ### 8.5. Correções factuais aplicadas (pós-revisão)
 - **Checkpoint:** o modelo final é **AdaFace IR-50 WebFace4M** (`data/models/adaface_ir50_webface4m.ckpt`, local). Textos antigos diziam "CVLFace/MS1MV2 via HuggingFace" — **errado**, corrigido no README e nos prints de `baseline_lfw.py`/`baseline_ytf.py`.
@@ -321,6 +324,24 @@ Fecha as duas limitações da condição emulada (o alvo não via o deepfake; o 
 - `pyvirtualcam` instalado com **`uv pip`** (o `.venv` é `uv`, sem `pip`); versão fixada no `requirements.txt`.
 - **Nenhuma sessão regravada**; nenhuma falha técnica (§3.8) nas 30 oficiais.
 
+### 8.8. Correção da seleção do rosto (28/11/2026)
+**Defeito.** Com mais de um rosto na imagem, o verificador usava o de maior confiança do YOLOv8-Face (índice 0). Na LFW, isso cadastrava a pessoa errada com frequência: 223 dos 3.000 pares genuínos eram rejeitados em FAR 1%, 184 deles no nível de impostor (< 0,08). Foi achado revisando os genuínos que falhavam, antes de olhar o ataque. O caso `Steve_Waugh` do cenário ao vivo era o mesmo defeito.
+
+**Regra adotada** (`src/utils.select_face_index`): rosto mais próximo do ponto que identifica a pessoa avaliada — o centro da imagem na LFW (construída com a pessoa nomeada no centro) e o centro anotado pela base no YTF (`app/ytf_anotacoes.py`). Escolhida só pela linha de base (sem ataque), como o alinhamento por 5 pontos:
+
+| Regra | EER LFW | EER YTF |
+|---|---|---|
+| maior confiança (original) | 6,50% | 4,20% |
+| mais próximo do centro da imagem | **0,30%** | 9,14% |
+| maior rosto | 0,55% | 6,66% |
+| mais próximo do centro anotado | — | **3,56%** |
+
+**Onde vale.** Nos scripts de LFW e YTF (jeitos 1 e 2, blindagem, controles, ablação, FaceNet/MTCNN), que pedem `AdaFaceVerifier(..., face_select="central")`. O padrão do `config.yaml` continua `face_select: confianca`, para que os scripts do cenário ao vivo registrado (`gerar_plano_vcam`, `controle_intraclasse`, `vcam_atacante`, `vcam_verificador`, `realtime_live_attack`) se comportem exatamente como foram usados. Nenhum deles foi editado.
+
+**Efeito.** LFW: EER 6,50% → 0,30%; ASR blindado @FAR1% 91,8% → 96,0% (efeito da blindagem 3,1 → 0,5 pp; McNemar 15 × 0, p = 6×10⁻⁵). YTF: EER 4,20% → 3,56%; ASR 87,7% → 87,3%. FaceNet: EER 5,17% → 0,73%; ASR 87,9% → 91,9%. Cenário ao vivo por câmera virtual: idêntico (quadros com um rosto; referências com o mesmo vetor nas duas regras). Condição emulada: as 14 sessões válidas não mudam; a de `Steve_Waugh` não pode ser recalculada (o log guarda só a similaridade contra o rosto errado). Desvio declarado em `DESVIOS_PROTOCOLO_VCAM.md` (item 4). Todos os números antes → depois: `app/results/correcao_selecao_rosto.md`.
+
+**Reexecução.** Nenhuma troca de rosto foi refeita. As reexecuções bloquearam a geração de novas trocas: os 10 quadros do YTF que o FaceFusion não conseguiu trocar na geração original contam como falha, como na rodada publicada.
+
 ---
 
 ## Índice (1 linha por seção)
@@ -331,3 +352,4 @@ Fecha as duas limitações da condição emulada (o alvo não via o deepfake; o 
 5. **Resultados** — arquivos em `app/results/`, self (não reportar) vs blindado (reportar), números finais.
 6. **Real-time passo a passo** — fluxo de um frame com arquivo/função de cada etapa.
 7. **Limitações** — cadastro pequeno, 384 YTF pulados, ambiente perdido, PoC, multi-face.
+8. **Adendo pós-revisão** — terminologia, descartes, controles, 2º verificador, multi-sessão, câmera virtual e §8.8 correção da seleção do rosto.

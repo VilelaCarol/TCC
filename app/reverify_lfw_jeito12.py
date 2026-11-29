@@ -49,7 +49,7 @@ ensure_lfw_images()
 if not os.path.exists(PAIRS_FILE):
     download_file(PAIRS_URL, PAIRS_FILE)
 
-verifier = AdaFaceVerifier(CFG)
+verifier = AdaFaceVerifier(CFG, face_select="central")  # regra de seleção do rosto das bases LFW/YTF (ver config.yaml)
 print(f"device: {verifier.device}\n")
 
 # cache de embeddings por caminho -> (emb_jeito1, emb_jeito2)

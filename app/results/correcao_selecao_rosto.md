@@ -26,11 +26,21 @@ mesmas do disco.
 | maior rosto | 0,55% | 6,66% |
 | mais próximo do centro anotado pela base | — | **3,56%** |
 
-- **Aplicada em todos os lugares:** jeito 1 e jeito 2 (mesma detecção), FaceNet/MTCNN
-  (mesma função de seleção), controles do lado do ataque, ablação.
-- **Cenário ao vivo:** não muda. Todos os 11.803 quadros da câmera virtual tinham um
-  rosto; as referências das 15 identidades gravadas dão o mesmo vetor sob as duas
-  regras. τ FAR 1% continua 0,1562. As duas reprovações no critério de validade
+- **Onde vale:** em todas as avaliações de LFW e YTF: jeito 1 e jeito 2 (mesma
+  detecção), FaceNet/MTCNN (mesma função de seleção), controles do lado do ataque,
+  ablação. Esses scripts pedem a regra explicitamente
+  (`AdaFaceVerifier(..., face_select="central")`). O padrão do `config.yaml` continua
+  sendo a regra original, para que os scripts do cenário ao vivo registrado
+  (`gerar_plano_vcam`, `controle_intraclasse`, `vcam_atacante`, `vcam_verificador`,
+  `realtime_live_attack`) se comportem exatamente como foram usados.
+- **Cenário ao vivo, condição por câmera virtual:** não muda. Todos os 11.803 quadros
+  tinham um rosto, e as referências das 15 identidades gravadas dão o mesmo vetor sob
+  as duas regras. τ FAR 1% continua 0,1562.
+- **Cenário ao vivo, condição emulada:** as 14 sessões válidas não mudam (mesmo
+  motivo). A sessão de Steve_Waugh foi pontuada contra o rosto da outra pessoa; os
+  registros guardam só essa similaridade, então o veredito dela sob a regra nova não
+  pode ser recalculado. Sugestão para a nota da Tabela 7: "referência com o rosto de
+  outra pessoa, selecionado pela regra original". As duas reprovações no critério de validade
   (Steve_Waugh 0,100 → 0,680; Kamal_Kharrazi −0,023 → 0,828) vinham do defeito.
   Análise registrada mantida como principal; desvio declarado em
   `DESVIOS_PROTOCOLO_VCAM.md` (item 4).
@@ -61,6 +71,7 @@ mesmas do disco.
 | ASR @0,60 autocorr. / blind. | 93,7 / 33,6 | **95,5 / 35,5** | 90,3 / 11,7 | **88,5 / 12,3** |
 | ASR @FAR 1% autocorr. / blind. | 94,9 / 91,8 | **96,5 / 96,0** | 98,2 / 87,7 | **97,2 / 87,3** |
 | efeito da blindagem @FAR 1% | 3,1 pp | **0,5 pp** | 10,5 pp | **9,9 pp** |
+| McNemar @FAR 1% (passa só autocorr. × só blind.) | — | **15 × 0, p = 6,1×10⁻⁵** | — | **62 × 1** |
 | efeito da blindagem @0,60 | 60,1 pp | 60,0 pp | 78,6 pp | 76,1 pp |
 | mediana blindada | 0,558 | **0,566** | 0,428 | 0,426 |
 
@@ -122,10 +133,14 @@ Faixas (Resumo, Introdução, §6.3, §7.4):
 
 - §6.10: ASR no limiar de EER (blindado): LFW 92,6% → **95,9%**; YTF 90,4% → **89,9%**.
 - Ataques que falham até contra a própria fonte (autocorr. < τ FAR 1%): LFW 153 → **105**;
-  YTF 11 → **17**. Os restantes da LFW se concentram em imagens com vários rostos
-  (o FaceFusion escolhe o rosto por conta própria: limitação da ferramenta do
-  atacante, contada como falha do ataque, o que deixa o ASR conservador).
-- Cenário ao vivo (Tabela 7, §6.6): **sem mudança**. Sob a regra nova, τ FAR 0,1% seria
+  YTF 11 → **17**. **Todas as 105 da LFW** envolvem imagem com mais de um rosto na
+  foto-fonte ou no quadro manipulado (59 na foto-fonte, 70 no quadro manipulado),
+  contra 41% (1.232 de 3.000) entre todos os ataques — medido com a regra nova. O
+  FaceFusion escolhe o rosto por conta própria (exemplo: linha "rejeitada" da Fig. 8,
+  Donatella Versace): limitação da ferramenta do atacante, contada como falha do
+  ataque, o que deixa o ASR conservador.
+- Cenário ao vivo (Tabela 7, §6.6): **sem mudança** (ver ressalva da condição emulada
+  acima). Sob a regra nova, τ FAR 0,1% seria
   0,2543 (em vez de 0,2289): todas as sessões de ataque continuam aceitas (menor
   mediana 0,377/0,379) e o maior quadro isolado de controle (0,215 emulada; 0,138
   câmera virtual) continua abaixo.
@@ -141,7 +156,10 @@ Faixas (Resumo, Introdução, §6.3, §7.4):
 2. **"O limiar de erro igual deste sistema corresponde a FAR de 6,50% na LFW"** (§6.10)
    → 0,30% na LFW; 3,56% no YTF.
 3. **"A autocorrespondência superestima a vulnerabilidade em qualquer limiar"** (§6.3):
-   na LFW sob FAR 1% o efeito é 0,5 pp (dentro do ruído); no YTF continua (9,9 pp).
+   na LFW sob FAR 1% o efeito é pequeno, de 0,5 pp, mas real: na comparação pareada
+   dos mesmos 3.000 ataques, 15 passam só contra a própria fonte e nenhum só contra a
+   referência blindada (McNemar exato, p = 6,1×10⁻⁵). No YTF é 9,9 pp (62 × 1).
+   A afirmação continua valendo; o que muda é a magnitude.
 4. **Efeito da blindagem "3,1 pp na base de fotografias"** (Cap. 3, §4.4.2, §6.3, Cap. 7)
    → 0,5 pp. YTF: 10,5 → 9,9 pp.
 5. **Exemplo "rejeitada" da Figura 8 (Vaclav Havel)**: era o defeito de cadastro, não

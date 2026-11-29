@@ -52,7 +52,7 @@ print("=" * 72)
 print("ABLAÇÃO YTF 2x2 — alinhamento vs cor | mesmos pares nas 4 condições")
 print("=" * 72)
 
-verifier = AdaFaceVerifier(CFG)
+verifier = AdaFaceVerifier(CFG, face_select="central")  # regra de seleção do rosto das bases LFW/YTF (ver config.yaml)
 model, device = verifier.model, verifier.device
 print(f"device: {device} | N baseline: {N_BASE_EACH}+{N_BASE_EACH} | N ataque: {N_ATTACK}")
 

@@ -63,7 +63,7 @@ def _get_verifier():
         old_cwd = os.getcwd()
         os.chdir(YOLO8FACE_DIR)
         try:
-            _verifier_instance = AdaFaceVerifier(_CONFIG_PATH)
+            _verifier_instance = AdaFaceVerifier(_CONFIG_PATH, face_select="central")  # regra de seleção do rosto das bases LFW/YTF (ver config.yaml)
         finally:
             os.chdir(old_cwd)
         print(f"    Modelo carregado no device: {_verifier_instance.device}")
@@ -164,7 +164,7 @@ def detect_and_crop_face(yolo_model, img_bgr, target_size=(112, 112)):
     results = yolo_detector(img_bgr, verbose=False)[0]
     if len(results.boxes) > 0:
         xyxy = results.boxes.xyxy.cpu().numpy()
-        # mesma regra de seleção do AdaFaceVerifier (configs/config.yaml: face_select)
+        # mesma regra de seleção dos scripts de LFW/YTF (face_select="central")
         i = select_face_index(xyxy, img_bgr.shape, _get_verifier().face_select)
         box = xyxy[i].astype(int)
         face_img = img_bgr[max(0, box[1]):min(img_bgr.shape[0], box[3]),
