@@ -6,10 +6,12 @@ Ameaça à validade: o inswapper condiciona o swap num embedding da família Arc
 e o AdaFace tem espaço de identidade próximo. Este script repete a verificação do
 LFW com FaceNet (outra arquitetura e outro treino) para ver se o ataque transfere.
 
-CORREÇÃO (pós-revisão): usa o PIPELINE NATIVO do FaceNet — detecção+alinhamento
-pelo MTCNN do facenet-pytorch para 160x160 RGB com a normalização própria dele
-(post_process). Antes usava o recorte ArcFace 112->160 (alinhamento do AdaFace),
-fora da especificação do FaceNet, o que inflava o EER.
+CORREÇÃO (pós-revisão): usa o PIPELINE NATIVO do FaceNet — o MTCNN do
+facenet-pytorch detecta o rosto, recorta a caixa com margem e redimensiona para
+160x160 RGB, com a padronização fixa dele (post_process: (x - 127,5) / 128). Esse
+MTCNN NÃO alinha a face por pontos fiduciais: só recorta e redimensiona. Antes
+usava o recorte alinhado do AdaFace (gabarito ArcFace 112 -> 160), fora da
+especificação do FaceNet, o que inflava o EER.
 
 Calibra o limiar por FAR no baseline do LFW e mede o ASR do ataque BLINDADO
 (referência = outra foto da vítima). Imagens onde o MTCNN não detecta são puladas.
@@ -31,7 +33,8 @@ RES = os.path.join(REPO, "app", "results")
 LFW_SWAPS = os.path.join(REPO, "data", "lfw", "swaps")
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 
-# pipeline nativo FaceNet: MTCNN (detecção+alinhamento->160x160, prewhiten) + InceptionResnetV1
+# pipeline nativo FaceNet: MTCNN (detecção + recorte da caixa com margem de 14 -> 160x160, sem
+# alinhamento por pontos; padronização fixa (x - 127,5)/128) + InceptionResnetV1
 mtcnn = MTCNN(image_size=160, margin=14, post_process=True, device=dev)
 fnet = InceptionResnetV1(pretrained="vggface2").eval().to(dev)
 
@@ -122,6 +125,7 @@ def _far_ada(t):
 _ab = np.loadtxt(os.path.join(RES, "lfw_attack_blindado_scores.csv"), skiprows=1)
 P(f"Comparar com AdaFace (LFW blindado): FAR1% {100*np.mean(_ab >= _far_ada(0.01)):.1f}% | "
   f"FAR0.1% {100*np.mean(_ab >= _far_ada(0.001)):.1f}%.")
-P("Pré-processamento DENTRO da especificação do FaceNet (MTCNN 160x160 RGB + prewhiten).")
+P("Pré-processamento DENTRO da especificação do FaceNet (MTCNN: recorte da caixa com margem, "
+  "160x160 RGB, padronização fixa; sem alinhamento por pontos).")
 open(os.path.join(RES, "facenet_crosscheck.txt"), "w").write("\n".join(out))
 P(f"\nsalvo: {os.path.join(RES, 'facenet_crosscheck.txt')}")

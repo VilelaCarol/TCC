@@ -45,7 +45,7 @@ N_BASE_EACH=500 N_ATTACK=300 .venv/bin/python app/ablation_ytf.py
 .venv/bin/python app/blindar_refs.py && .venv/bin/python app/figura_distribuicoes.py
 # Figuras da monografia (calibração do limiar, ROC, ASR×limiar, e fig3 = tempo real por câmera virtual c/ emulada sobreposta) — só CPU, lê os CSVs
 .venv/bin/python app/figuras_monografia.py
-# Figuras com imagens (exemplos LFW, Steve_Waugh, controles, alinhamento, pose, série temporal) — app/results/figuras_qualitativas/
+# Figuras com imagens (exemplos LFW, Steve_Waugh, controles, alinhamento, pose, série temporal, exemplo YTF com os quadros) — app/results/figuras_qualitativas/
 .venv/bin/python app/figuras_qualitativas.py
 # Segundo verificador (FaceNet)
 .venv/bin/python app/facenet_crosscheck.py
@@ -66,6 +66,8 @@ bash setup_vcam.sh                                                            # 
 .venv/bin/python app/rodar_sessoes_vcam.py --modo ATAQUE      --prefixo atq --duration 30 --source 0
 .venv/bin/python app/rodar_sessoes_vcam.py --modo PASSTHROUGH --prefixo imp --duration 30 --source 0
 .venv/bin/python app/agg_sessoes_vcam.py                                      # ASR/sessão + Wilson + pareado emulado×canal
+# Separação ataque × controle nas duas condições (d de Cohen + Mann-Whitney exato) — só CPU, lê os logs
+.venv/bin/python app/separacao_sessoes_ao_vivo.py                             # separacao_ataque_controle.txt
 ```
 
 ## Estrutura

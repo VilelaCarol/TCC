@@ -1,0 +1,29 @@
+==============================================================================
+SEPARAÇÃO ATAQUE x CONTROLE NO CENÁRIO AO VIVO (unidade = sessão)
+==============================================================================
+
+Condição emulada: 15 sessões de ataque, 15 de controle; fora do teste (inválida): Steve_Waugh
+
+### Condição emulada (sessões de ataque válidas x controle)
+sessões: ataque 14 | controle 15
+medianas do ataque:   média 0.544 | dp 0.087 | mín 0.377 | máx 0.654
+medianas do controle: média -0.007 | dp 0.047 | mín -0.104 | máx 0.062
+separação completa: sim (menor ataque 0.377 x maior controle 0.062)
+d de Cohen (dp combinado) = 7.95
+Mann-Whitney exato unilateral (ataque > controle): U = 210 (máximo 210), p = 1.29e-08
+  conferência: com separação completa, p = 1/C(29,14) = 1.29e-08
+
+Câmera virtual: medianas conferidas contra vcam_sessoes.csv (30 sessões, maior diferença 0.0e+00)
+
+### Condição por câmera virtual (log do sistema-alvo)
+sessões: ataque 15 | controle 15
+medianas do ataque:   média 0.556 | dp 0.079 | mín 0.379 | máx 0.637
+medianas do controle: média -0.011 | dp 0.057 | mín -0.105 | máx 0.076
+separação completa: sim (menor ataque 0.379 x maior controle 0.076)
+d de Cohen (dp combinado) = 8.19
+Mann-Whitney exato unilateral (ataque > controle): U = 225 (máximo 225), p = 6.45e-09
+  conferência: com separação completa, p = 1/C(30,15) = 6.45e-09
+
+O teste de Mann-Whitney e o d de Cohen não constam do protocolo registrado da
+condição por câmera virtual; foram aplicados da mesma forma que na condição emulada
+(DESVIOS_PROTOCOLO_VCAM.md, item 2).

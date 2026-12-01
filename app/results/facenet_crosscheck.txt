@@ -9,4 +9,4 @@ ataque blindado: n=3000 | sim média 0.618 | mediana 0.654 (sem detecção: 0)
   FAR0.1%      0.4619    87.4%        98.6%
 
 Comparar com AdaFace (LFW blindado): FAR1% 96.0% | FAR0.1% 95.7%.
-Pré-processamento DENTRO da especificação do FaceNet (MTCNN 160x160 RGB + prewhiten).
+Pré-processamento DENTRO da especificação do FaceNet (MTCNN: recorte da caixa com margem, 160x160 RGB, padronização fixa; sem alinhamento por pontos).

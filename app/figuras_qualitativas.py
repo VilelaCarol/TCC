@@ -25,6 +25,15 @@ Gera, a partir de dados já presentes no repositório (nenhuma coleta nova):
                           similaridade de cada rosto contra a foto A (recalculada
                           aqui com o mesmo verificador e alinhamento do trabalho).
 
+  fig_exemplo_ytf.png   — um ataque da YTF, com os quadros dos vídeos: fonte (quadro
+                          central do vídeo A da vítima), os 5 quadros amostrados do
+                          vídeo hospedeiro, os mesmos quadros manipulados e os 5
+                          quadros do vídeo B (referência blindada). Par sorteado como
+                          o exemplo "típico" acima (|s - mediana| <= 0,02, SEMENTE).
+                          s de decisão lido de ytf_attack_blindado_pares.csv; s por
+                          quadro recalculado (cada quadro contra o vetor médio da
+                          referência), com conferência do s do vídeo contra o CSV.
+
   Limiares da LFW (faixas e vereditos) lidos de lfw_scores_jeito12.csv; a figura
   do cenário ao vivo usa os limiares registrados no protocolo (0,1562 e 0,2289).
 
@@ -520,9 +529,146 @@ def fig_serie_temporal():
     print(f"salvo: {p}")
 
 
+# ==============================================================================
+# Figura: exemplo de ataque na YTF (quadros dos vídeos)
+# ==============================================================================
+def _anotacao_ytf(frame_path):
+    """(x_centro, y_centro, largura, altura) do rosto anotado pela YTF, ou None."""
+    p = os.path.normpath(os.path.abspath(frame_path))
+    vid = os.path.dirname(p); pessoa = os.path.dirname(vid); db = os.path.dirname(pessoa)
+    chave = f"{os.path.basename(pessoa)}\\{os.path.basename(vid)}\\{os.path.basename(p)}"
+    for linha in open(os.path.join(db, os.path.basename(pessoa) + ".labeled_faces.txt"), errors="ignore"):
+        q = linha.strip().split(",")
+        if q[0] == chave:
+            return tuple(float(x) for x in q[2:6])
+    return None
+
+
+def _recorte(img, ann, k=2.6):
+    """Recorte quadrado de lado k x largura anotada, centrado no rosto (bordas pretas se sair)."""
+    x, y, w, _ = ann
+    lado = int(round(k * w)); x0 = int(round(x - lado / 2)); y0 = int(round(y - lado / 2))
+    tela = np.zeros((lado, lado, 3), dtype=img.dtype)
+    xa, ya = max(x0, 0), max(y0, 0)
+    xb, yb = min(x0 + lado, img.shape[1]), min(y0 + lado, img.shape[0])
+    tela[ya - y0:yb - y0, xa - x0:xb - x0] = img[ya:yb, xa:xb]
+    return tela
+
+
+def fig_exemplo_ytf():
+    """Um ataque da YTF: fonte (quadro central do vídeo A da vítima), os cinco quadros
+    amostrados do vídeo hospedeiro, os mesmos quadros manipulados e os cinco quadros do
+    vídeo B da vítima (referência blindada). Par sorteado como o exemplo "típico" da
+    Fig. de exemplos da LFW: |s - mediana| <= 0,02, semente SEMENTE, entre os pares com
+    os cinco quadros manipulados. A similaridade de decisão (média dos vetores) é lida
+    do CSV; as similaridades por quadro são recalculadas com o mesmo verificador e
+    conferidas contra o CSV."""
+    from baseline_ytf import get_ytf_identities, YTF_DATA_DIR, FRAMES_TO_SAMPLE
+    from ytf_anotacoes import ponto_ytf
+    from src.utils import get_similarity
+    from sklearn.metrics import roc_curve
+    YTF_SW = os.path.join(REPO, "data", "YouTubeFaces", "swaps")
+
+    lab, sc = [], []
+    for r in csv.DictReader(open(os.path.join(RES, "ytf_scores_jeito12.csv"))):
+        lab.append(int(r["label"])); sc.append(float(r["score_j2"]))
+    fpr, _, th = roc_curve(np.array(lab), np.array(sc))
+    thr1 = float(th[np.where(fpr <= 0.01)[0][-1]])
+
+    linhas = [r for r in csv.DictReader(open(os.path.join(RES, "ytf_attack_blindado_pares.csv")))
+              if r["similarity_blindado"]]
+    for r in linhas:
+        r["s"] = float(r["similarity_blindado"])
+    med = float(np.median([r["s"] for r in linhas]))
+    swp = lambda r, j: os.path.join(YTF_SW, f"swap_{r['source_name']}_{r['source_vid']}_in_"
+                                            f"{r['target_name']}_{r['target_vid']}_f{j}.jpg")
+    cand = sorted([r for r in linhas if abs(r["s"] - med) <= 0.02], key=lambda r: int(r["pair_idx"]))
+    cand = [r for r in cand if all(os.path.exists(swp(r, j)) for j in range(5))]
+    r = random.Random(SEMENTE).choice(cand)
+
+    ids = get_ytf_identities(os.path.join(REPO, YTF_DATA_DIR))
+    def amostra(fr, n=FRAMES_TO_SAMPLE):       # mesma regra de blindar_refs.py
+        return [fr[i] for i in np.linspace(0, len(fr) - 1, n).astype(int)] if len(fr) > n else fr
+    src_v = ids[r["source_name"]][r["source_vid"]]
+    fonte = src_v[len(src_v) // 2]                                   # mesma regra de run_swaps_ytf.py
+    hosp = amostra(ids[r["target_name"]][r["target_vid"]])
+    refs = amostra(ids[r["source_name"]][r["ref_vid"]])
+    manip = [swp(r, j) for j in range(5)]
+
+    ver = verificador("central")
+    emb = lambda path, pt: ver.get_embedding(cv2.imread(path), ref_point=pt).cpu().numpy()
+    unit = lambda m: m / np.linalg.norm(m)
+    e_ref = unit(np.mean([emb(p, ponto_ytf(p)) for p in refs], axis=0))
+    e_man = [emb(m, ponto_ytf(h)) for m, h in zip(manip, hosp)]       # anotação do quadro original
+    e_hos = [emb(h, ponto_ytf(h)) for h in hosp]
+    s_video = get_similarity(unit(np.mean(e_man, axis=0)), e_ref)
+    s_man = [get_similarity(e, e_ref) for e in e_man]
+    s_hos = [get_similarity(e, e_ref) for e in e_hos]
+    assert abs(s_video - r["s"]) < 1e-3, (s_video, r["s"])          # confere com o CSV publicado
+    aceita = r["s"] >= thr1
+    cor = VERDE if aceita else VERMELHO
+    # quadro em que o FaceFusion trocou outro rosto: o rosto avaliado continua com
+    # similaridade de impostor (critério só para a legenda da figura)
+    outro = [j for j in range(5) if s_man[j] < thr1]
+
+    fig = plt.figure(figsize=(7.6, 5.4))
+    gs = fig.add_gridspec(3, 7, width_ratios=[1.3, 0.16, 1, 1, 1, 1, 1], wspace=0.07, hspace=0.55)
+    def mostra(ax, img_rgb, borda=None):
+        ax.imshow(img_rgb); ax.set_xticks([]); ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_visible(borda is not None)
+            if borda:
+                sp.set_color(borda); sp.set_linewidth(2)
+
+    a = fig.add_subplot(gs[0, 0])
+    mostra(a, cv2.cvtColor(_recorte(cv2.imread(fonte), _anotacao_ytf(fonte)), cv2.COLOR_BGR2RGB))
+    a.set_title("Fonte do swap\n(quadro central do vídeo A)", fontsize=8)
+    a.set_xlabel(f"{nome(r['source_name'])}, vídeo {r['source_vid']}", fontsize=7.2, color=CINZA, labelpad=2)
+
+    j4 = outro[0] if outro else 0
+    a = fig.add_subplot(gs[1, 0])
+    full = cv2.cvtColor(cv2.imread(manip[j4]), cv2.COLOR_BGR2RGB)
+    mostra(a, full, cor)
+    x, y, w, h = _anotacao_ytf(hosp[j4])
+    a.add_patch(Rectangle((x - w / 2, y - h / 2), w, h, fill=False, ec="#f2c200", lw=1.4))
+    a.set_title(f"Quadro {j4 + 1} inteiro\n(caixa: rosto avaliado)", fontsize=8)
+
+    a = fig.add_subplot(gs[2, 0]); a.axis("off")
+    a.text(0.5, 0.5, "Decisão do vídeo\n(média dos 5 vetores)\n\n"
+           f"s = {v(r['s'])}  →  {'ACEITA' if aceita else 'REJEITADA'}\n"
+           f"(autocorresp.: {v(float(r['similarity_self']))})",
+           ha="center", va="center", fontsize=7.5, color=cor, fontweight="bold", transform=a.transAxes)
+
+    titulos = [f"Vídeo hospedeiro: os 5 quadros amostrados ({nome(r['target_name'])}, vídeo {r['target_vid']})",
+               "Os mesmos quadros manipulados (saída do FaceFusion)",
+               f"Referência cadastrada (blindada): 5 quadros do vídeo B ({nome(r['source_name'])}, vídeo {r['ref_vid']})"]
+    for i, (quadros, anns) in enumerate([(hosp, hosp), (manip, hosp), (refs, refs)]):
+        for j in range(5):
+            a = fig.add_subplot(gs[i, j + 2])
+            img = cv2.cvtColor(_recorte(cv2.imread(quadros[j]), _anotacao_ytf(anns[j])), cv2.COLOR_BGR2RGB)
+            mostra(a, img, cor if i == 1 else None)
+            if j == 0:
+                a.set_title(titulos[i], fontsize=8, loc="left", pad=4)
+            if i == 0:
+                a.set_xlabel(f"s = {v(s_hos[j])}", fontsize=7.2, color=CINZA, labelpad=2)
+            elif i == 1:
+                extra = "\n(outro rosto trocado)" if j in outro else ""
+                a.set_xlabel(f"s = {v(s_man[j])}{extra}", fontsize=7.2, color=CINZA, labelpad=2)
+
+    p = os.path.join(OUT, "fig_exemplo_ytf.png")
+    fig.savefig(p, bbox_inches="tight"); plt.close(fig)
+    print(f"\nexemplo YTF (típico; mediana {med:.3f}, {len(cand)} candidatos): par {r['pair_idx']} "
+          f"{r['source_name']}/{r['source_vid']} em {r['target_name']}/{r['target_vid']}, ref vídeo {r['ref_vid']}")
+    print(f"  fonte {os.path.basename(fonte)}; hospedeiro {[os.path.basename(q) for q in hosp]}; "
+          f"ref {[os.path.basename(q) for q in refs]}")
+    print(f"  s vídeo {s_video:.4f} (CSV {r['s']:.4f}), self {r['similarity_self']}, τ FAR1% {thr1:.4f}")
+    print(f"  s por quadro, hospedeiro: {[round(x, 3) for x in s_hos]}; manipulado: {[round(x, 3) for x in s_man]}")
+    print(f"salvo: {p}")
+
+
 FIGURAS = {"exemplos": fig_exemplos, "steve": fig_steve_waugh, "pose": fig_pose_fonte,
            "controles": fig_controles, "alinhamento": fig_alinhamento,
-           "serie": fig_serie_temporal}
+           "serie": fig_serie_temporal, "ytf": fig_exemplo_ytf}
 
 if __name__ == "__main__":
     # .venv/bin/python app/figuras_qualitativas.py [pasta] [figura ...]   (padrão: todas)

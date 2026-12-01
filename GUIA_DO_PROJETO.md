@@ -85,17 +85,18 @@ Dúvida legítima: "deu tudo certo, não é bug?" Controle em imagens estáticas
 - **`app/blindar_refs.py`** — re-verifica LFW e YTF com referência **separada** (blindada).
 - **`app/figura_distribuicoes.py`** — gera a figura das distribuições self vs. blindado.
 - **`app/figuras_monografia.py`** — gera as figuras da monografia feitas só de CSVs (`fig_limiar_calibrado` = Figura 1, `fig1_roc`, `fig2_asr`, `fig3_tempo_real`); só CPU, reprodutível (limiares recalculados dos scores).
-- **`app/figuras_qualitativas.py`** — figuras com imagens (`fig_exemplos_lfw`, `fig_steve_waugh`, `fig_controles_ataque`, `fig_alinhamento`, `fig_pose_fonte`, `fig_serie_temporal`) em `app/results/figuras_qualitativas/`. Limiares da LFW lidos dos CSVs; as figuras do cenário ao vivo usam os limiares registrados.
+- **`app/figuras_qualitativas.py`** — figuras com imagens (`fig_exemplos_lfw`, `fig_steve_waugh`, `fig_controles_ataque`, `fig_alinhamento`, `fig_pose_fonte`, `fig_serie_temporal`, `fig_exemplo_ytf`) em `app/results/figuras_qualitativas/`. Limiares da LFW e da YTF lidos dos CSVs; as figuras do cenário ao vivo usam os limiares registrados.
 - **`app/realtime_live_attack.py`** — ataque real-time na webcam, ASR ao vivo, HUD, servidor MJPEG, gravação, log CSV.
 - **`app/rodar_sessoes.py`** — executor do protocolo multi-sessão: lê `sessoes_plano.json` e roda as sessões (ATAQUE/PASSTHROUGH) chamando `realtime_live_attack.py` por subprocess, uma identidade por vez.
 - **`app/agg_sessoes_realtime.py`** — agrega as sessões de ataque: ASR por **sessão** (mediana ≥ limiar LFW) + IC de Wilson.
 - **`app/analise_controles_realtime.py`** — agrega os controles impostor (frames PASSTHROUGH): % de sessões aceitas nos limiares do LFW (esperado ~0%).
 - **`app/controle_intraclasse.py`** — valida cada sessão: similaridade genuína A-B da vítima (fotoA×fotoB) + nº de rostos por foto (diagnostica referências corrompidas).
+- **`app/separacao_sessoes_ao_vivo.py`** — separação ataque × controle nas duas condições do cenário ao vivo: d de Cohen (dp combinado) e Mann-Whitney exato unilateral sobre as medianas por sessão. Só lê os logs (`sessoes/`, `sessoes_vcam/*_B.csv`), com a mesma regra de mediana dos agregadores; grava `separacao_ataque_controle.txt`.
 
 ### 3.3. DEPENDÊNCIAS (não rodo direto, mas os ativos IMPORTAM — não são lixo)
 Fornecem geração de pares reprodutível (seed=42) e funções legadas. Também são, em tese, entry points do pipeline **original** (swaps por `subprocess`, Jeito 1), mas hoje servem como biblioteca.
 - **`app/baseline_lfw.py`** → `parse_pairs`, `ensure_lfw_images`, `download_file`, `LFW_DIR`, `PAIRS_FILE`, `FACE_SIZE` e funções legadas (`preprocess_face`, `get_embedding`, `detect_and_crop_face`, `_get_verifier`). Importado por `reverify_lfw_jeito12`, `blindar_refs`, `run_swaps_lfw`, `baseline_ytf`.
-- **`app/baseline_ytf.py`** → `get_ytf_identities`, `generate_pairs` (genuíno/impostor, seed), `YTF_DATA_DIR`, `NUM_GENUINE_PAIRS=2500`, `NUM_IMPOSTOR_PAIRS=2500`, `FRAMES_TO_SAMPLE=5`. Importado por `reverify_ytf_jeito12`, `ablation_ytf`, `blindar_refs`, `run_swaps_ytf`. **Nota:** `YTF_DATA_DIR` foi repontado para `data/YouTubeFaces/frame_images_DB` (frames crus).
+- **`app/baseline_ytf.py`** → `get_ytf_identities`, `generate_pairs` (genuíno/impostor, seed), `YTF_DATA_DIR`, `NUM_GENUINE_PAIRS=2500`, `NUM_IMPOSTOR_PAIRS=2500`, `FRAMES_TO_SAMPLE=5`. Importado por `reverify_ytf_jeito12`, `ablation_ytf`, `blindar_refs`, `run_swaps_ytf`. **Nota:** `YTF_DATA_DIR` foi repontado para `data/YouTubeFaces/frame_images_DB` (frames crus). **Atenção (§8.9):** `generate_pairs` sorteia com reposição e não usa a divisão oficial do YTF (2.500 sorteios genuínos = 1.436 pares distintos); `get_ytf_identities` ordena os quadros pelo nome do arquivo, que em ~20% dos vídeos não é a ordem temporal.
 - **`app/run_swaps_lfw.py`** → `get_lfw_identities`, `generate_swap_pairs` (seed), `NUM_SWAPS=3000`, `RANDOM_SEED=42`. Importado por `reverify_lfw_jeito12`, `blindar_refs`.
 - **`app/run_swaps_ytf.py`** → `generate_attack_pairs` (seed), `NUM_ATTACKS=1000`. Importado por `reverify_ytf_jeito12`, `ablation_ytf`, `blindar_refs`.
 - **`app/ytf_anotacoes.py`** → `ponto_ytf(quadro)`: centro do rosto anotado pelo YouTube Faces (`<Pessoa>.labeled_faces.txt`), usado para escolher o rosto da pessoa em quadros com várias pessoas (§8.8). Importado por `reverify_ytf_jeito12`, `ablation_ytf`, `blindar_refs`.
@@ -140,11 +141,12 @@ Sempre a partir da raiz do repositório. O `.venv` já tem tudo; use `.venv/bin/
 | `.venv/bin/python app/blindar_refs.py` | `blindado_lfw_ytf.txt`, `lfw_attack_blindado_scores.csv`, `ytf_attack_blindado_scores.csv` | ~5–8 min | ~0.5 GB |
 | `.venv/bin/python app/figura_distribuicoes.py` | `distribuicoes_blindado.png` | ~seg | — (só CPU, lê os CSVs) |
 | `.venv/bin/python app/figuras_monografia.py` | `fig_limiar_calibrado.png`, `fig1_roc.png`, `fig2_asr.png`, `fig3_tempo_real.png` (fig3 = câmera virtual c/ emulada sobreposta) | ~seg | — (só CPU, lê os CSVs) |
-| `.venv/bin/python app/figuras_qualitativas.py [pasta] [figura ...]` | `app/results/figuras_qualitativas/*.png` (exemplos, steve, controles, alinhamento, pose, serie) | ~1–3 min | ~0.5 GB |
+| `.venv/bin/python app/figuras_qualitativas.py [pasta] [figura ...]` | `app/results/figuras_qualitativas/*.png` (exemplos, steve, controles, alinhamento, pose, serie, ytf) | ~1–3 min | ~0.5 GB |
 | `bash setup_vcam.sh` | `/dev/video10` (v4l2loopback) | ~seg (precisa de `sudo`) | — |
 | `.venv/bin/python app/gerar_plano_vcam.py` | `sessoes_plano_vcam.json`, `validade_vcam.txt` | ~1–3 min | ~2.7 GB |
 | `.venv/bin/python app/rodar_sessoes_vcam.py --modo ATAQUE\|PASSTHROUGH --prefixo atq\|imp --duration 30 --source 0` | `app/results/sessoes_vcam/{atq,imp}_*_{A,B}.csv` | ~30 s/sessão | ~3.0 GB (ataque) / ~0.8 GB (controle) |
 | `.venv/bin/python app/agg_sessoes_vcam.py` | `vcam_resultados.txt`, `vcam_sessoes.csv` | ~seg | — (só CPU) |
+| `.venv/bin/python app/separacao_sessoes_ao_vivo.py` | `separacao_ataque_controle.txt` (d de Cohen + Mann-Whitney, emulada e câmera virtual) | ~seg | — (só CPU) |
 
 **Pré-requisito do YTF:** `data/YouTubeFaces/frame_images_DB/<Pessoa>/<vídeo>/<frame>.jpg` extraído (o `frame_images_DB.tar.gz` ~11.9 GB, frames CRUS — **não** o `aligned_images_DB`). Os scripts YTF **não** baixam isso sozinhos.
 
@@ -185,7 +187,8 @@ Todos em `app/results/`. **Distinção crucial:**
 - `ablation_ytf.txt` — tabela 2×2 da ablação.
 - `tabela_final_blindada.txt` — tabela consolidada dos três (self vs. blindado) + leitura.
 - `distribuicoes_blindado.png`, `lfw_jeito1_vs_jeito2.png`, `ytf_jeito1_vs_jeito2.png` — figuras auxiliares.
-- `fig1_roc.png`, `fig2_asr.png`, `fig3_tempo_real.png` — figuras da monografia (geradas por `figuras_monografia.py`, reprodutíveis dos CSVs).
+- `fig_limiar_calibrado.png`, `fig1_roc.png`, `fig2_asr.png`, `fig3_tempo_real.png` — figuras da monografia (geradas por `figuras_monografia.py`, reprodutíveis dos CSVs).
+- `figuras_qualitativas/*.png` — figuras com imagens (geradas por `figuras_qualitativas.py`), entre elas `fig_exemplo_ytf.png`, o exemplo de ataque com os quadros dos vídeos da YTF (§8.9).
 - Os vídeos `*.mp4` do real-time **não** vão para o repositório (privacidade: mostram pessoas identificáveis) — ficam só locais. A sessão única antiga (`realtime_live_log.csv`) foi movida para `legado/`; o tempo real oficial são as `sessoes/` abaixo (ver §8.6).
 - `sessoes_plano.json` — as 15 identidades do LFW sorteadas (semente 42) para o protocolo multi-sessão (registro da amostra).
 - `sessoes/atq_*.csv` (ataque) e `sessoes/imp_*.csv` (controle impostor) — log por frame de cada sessão.
@@ -194,6 +197,7 @@ Todos em `app/results/`. **Distinção crucial:**
 - `sessoes_plano_vcam.json`, `validade_vcam.txt` — plano e log de validade do experimento por câmera virtual (§8.7): Steve_Waugh invalidado (A-B 0,100), substituto Amanda_Beard (17ª extração, 0,743).
 - `sessoes_vcam/atq_*`, `sessoes_vcam/imp_*` (oficiais) + `sessoes_vcam/testes/` (testes) — log por quadro de A (emulado) e B (canal) da injeção por câmera virtual.
 - `vcam_resultados.txt`, `vcam_sessoes.csv` — agregação do experimento por câmera virtual (ASR/sessão, Wilson, sensibilidade, pareado emulado×canal).
+- `separacao_ataque_controle.txt` — d de Cohen e Mann-Whitney exato entre ataque e controle, nas condições emulada (14 × 15) e por câmera virtual (15 × 15).
 
 ### Arquivos ANTIGOS — REMOVIDOS nesta versão limpa
 Os resultados do pipeline original (Jeito 1 / offline) foram **removidos** para não confundir: `lfw_scores.csv`, `ytf_scores.csv`, `lfw_swap_attack_results.csv`, `ytf_swap_attack_results.csv`, `realtime_asr_offline.csv`, `realtime_asr_summary.txt`, `realtime_attack_log.csv`, `*_conclusion.txt`, `experimental_config.txt`, plots antigos e as pastas `pose_analysis/`, `paper_plots/`, `realtime_frames/`. Ainda estão no repositório original e no histórico Git, se precisar.
@@ -233,7 +237,8 @@ Tudo em `app/realtime_live_attack.py`, função `run()`, salvo indicação.
 - **YTF blindagem:** dos 1000 ataques, **384 foram descartados** porque a pessoa-fonte tinha só um vídeo (sem como separar a referência); restaram **616**.
 - **Ambiente antigo perdido:** datasets e swaps foram regenerados numa única pilha consistente → os números offline antigos **não são diretamente comparáveis** (motivo da unificação).
 - **Real-time = protocolo multi-sessão** (15 sessões, unidade = sessão, IC de Wilson; ver §8.6). Responde à crítica do ASR offline e já tem IC. Amostra ainda modesta (n=15) → ampliar para IC mais estreito.
-- **Detecção multi-face:** pega-se a face de maior confiança. Isso **corrompeu 1 referência** no protocolo multi-sessão (Steve_Waugh: `fotoB` com 2 rostos → referência de outra pessoa, A-B=0.10), **detectada e excluída com justificativa** por `controle_intraclasse.py`. Nas 14 válidas as referências têm A-B 0.54–0.79. Fotos com >1 rosto exigem seleção da face correta.
+- **Detecção multi-face:** no cenário ao vivo registrado, pega-se a face de maior confiança. Isso **corrompeu 1 referência** no protocolo multi-sessão (Steve_Waugh: `fotoB` com 2 rostos → referência de outra pessoa, A-B=0.10), **detectada e excluída com justificativa** por `controle_intraclasse.py`. Nas 14 válidas as referências têm A-B 0.54–0.79. Nas bases LFW e YTF, a regra passou a ser o rosto mais central/anotado (§8.8).
+- **Linha de base da YTF:** pares sorteados com reposição, fora da divisão oficial (1.436 genuínos distintos em 2.500 sorteios); quadros "uniformes" e "central" escolhidos na ordem do nome do arquivo, que em ~20% dos vídeos não é a temporal. Nenhum dos dois muda os limiares nem as ASR; declarar no texto (§8.9).
 - **Injeção por câmera virtual — EXECUTADA (ver §8.7).** O cenário ao vivo tem duas condições: a **emulada** no laço (quadro manipulado entregue direto à verificação, alinhamento reaproveitando os pontos do FaceFusion) e a **por câmera virtual (v4l2loopback)**, em que um processo **independente** do sistema-alvo lê `/dev/video10` com o próprio **YOLOv8-Face** — o alvo **vê o deepfake** e o quadro **atravessa o canal**. Resultado: **15/15 ataques, 0/15 controle, detecção 100%**, e a medida pelo canal é indistinguível da emulada (diferença ≤ 0,005/sessão, Wilcoxon p=0,76). **Limitação remanescente:** o canal é **local** (v4l2loopback), **sem a recompressão de vídeo com perdas** que um Zoom/Meet/WhatsApp aplicaria; a robustez do ataque sob compressão de canal fica em aberto.
 
 ---
@@ -259,7 +264,7 @@ Mesmo deepfake (LFW, jeito 2), três referências; limiar FAR@1% = 0.1562:
 → O swap **transfere** a identidade da vítima, **remove** a do alvo e **não casa** com identidades quaisquer (≈ taxa de impostor). O ASR alto é identidade-específico.
 
 ### 8.4. Segundo verificador — FaceNet (#9) — `app/facenet_crosscheck.py` → `facenet_crosscheck.txt`
-O inswapper condiciona o swap num embedding ArcFace e o AdaFace tem espaço de identidade próximo — ameaça à validade. Repetindo a verificação do LFW com **FaceNet (InceptionResnet/VGGFace2, outra família)**, no **pipeline nativo do FaceNet** (MTCNN → 160×160 RGB + prewhiten; 0 faces não detectadas), ataque blindado:
+O inswapper condiciona o swap num embedding ArcFace e o AdaFace tem espaço de identidade próximo — ameaça à validade. Repetindo a verificação do LFW com **FaceNet (InceptionResnet/VGGFace2, outra família)**, no **pipeline nativo do FaceNet** (MTCNN detecta → recorte da caixa com margem de 14 px → 160×160 RGB → padronização fixa (x − 127,5)/128; 0 faces não detectadas), ataque blindado. **Atenção:** o MTCNN do `facenet-pytorch` **não alinha** a face por pontos (só recorta e redimensiona); o comentário do script e a linha de descrição de `facenet_crosscheck.txt` diziam "alinhamento"/"prewhiten" e foram corrigidos em 01/12/2026 (números idênticos na reexecução; §8.9).
 
 | Verificador | genuína | impostor | EER | **ASR@FAR1%** | ASR@FAR0.1% |
 |---|---|---|---|---|---|
@@ -297,7 +302,7 @@ Como os frames são autocorrelacionados (n_eff≈26), a unidade estatística é 
 **Resultados (15 sessões):**
 - **Ataque:** 14/15 = **93.3%** (Wilson 70.2–98.8) bruto; 1 sessão inválida (Steve_Waugh, referência multi-rosto, A-B=0.10); **14/14 = 100%** (Wilson 78.5–100) excluindo-a.
 - **Impostor:** **0/15 aceitas** — especificidade confirmada (o ASR alto não é verificador frouxo).
-- **Intraclasse:** vítimas válidas com A-B genuína 0.54–0.79; o deepfake recupera **66–92%** dela. As duas mais fracas (Greg_Rusedski 0.377, Stephen_Friedman 0.399) são **transferência parcial estável** (std ~0.02; foto-fonte não-frontal), ainda **acima** do ponto de operação.
+- **Intraclasse:** vítimas válidas com A-B genuína 0.54–0.79; o deepfake recupera **66–92%** dela. As duas mais fracas (Greg_Rusedski 0.377, Stephen_Friedman 0.399) são **transferência parcial estável** (std ~0.02), ainda **acima** do ponto de operação. Causa em aberto: a foto-fonte de Greg_Rusedski tem a cabeça girada, mas a de Stephen_Friedman é quase frontal (`fig_pose_fonte.png`; monografia §6.11).
 
 Scripts: `rodar_sessoes.py` (executor), `agg_sessoes_realtime.py` (ASR/Wilson), `analise_controles_realtime.py` (impostor), `controle_intraclasse.py` (validade). Flag `--log` do `realtime_live_attack.py`.
 
@@ -314,7 +319,7 @@ Fecha as duas limitações da condição emulada (o alvo não via o deepfake; o 
 - **Ataque:** **15/15 = 100%** (IC95% Wilson **79,6–100**); @FAR0,1% também 15/15. Medianas por sessão (canal) **0,379–0,637** (a menor, `atq_05 Greg_Rusedski` = 0,379, acima do limiar).
 - **Controle impostor (PASSTHROUGH):** **0/15 = 0%** (IC95% Wilson **0–20,4**). Medianas **−0,105 a 0,076**, todas abaixo do limiar.
 - **Detecção:** **100%** nas 30 sessões; **0 quadros duplicados**; **11.803 quadros** com exatamente 1 rosto.
-- **Separação ataque × controle:** Cohen's **d = 8,19**; Mann-Whitney exato **unilateral U = 225, p = 6,4e-9** (separação completa — mesma convenção unilateral da condição emulada; o Wilcoxon do pareado é bilateral porque ali não há direção esperada).
+- **Separação ataque × controle:** Cohen's **d = 8,19**; Mann-Whitney exato **unilateral U = 225, p = 6,4e-9** (separação completa — mesma convenção unilateral da condição emulada, d = 7,95, U = 210, p = 1,3e-8; o Wilcoxon do pareado é bilateral porque ali não há direção esperada). Script: `app/separacao_sessoes_ao_vivo.py` → `separacao_ataque_controle.txt`.
 - **Regra de sensibilidade (§3.3, sem detecção = rejeitado):** idêntica à principal, pois a detecção foi 100%.
 - **Emulado × canal (§3.7, pareado, descritivo):** mediana emulado 0,588 vs canal 0,590; diferença **≤ 0,005 por sessão**; Wilcoxon pareado bilateral **p = 0,76** → a medida pelo canal fica **sem diferença detectável** em relação à emulada (no máximo 0,005 por sessão). As duas limitações declaradas **não alteraram o resultado**.
 
@@ -340,7 +345,22 @@ Fecha as duas limitações da condição emulada (o alvo não via o deepfake; o 
 
 **Efeito.** LFW: EER 6,50% → 0,30%; ASR blindado @FAR1% 91,8% → 96,0% (efeito da blindagem 3,1 → 0,5 pp; McNemar 15 × 0, p = 6×10⁻⁵). YTF: EER 4,20% → 3,56%; ASR 87,7% → 87,3%. FaceNet: EER 5,17% → 0,73%; ASR 87,9% → 91,9%. Cenário ao vivo por câmera virtual: idêntico (quadros com um rosto; referências com o mesmo vetor nas duas regras). Condição emulada: as 14 sessões válidas não mudam; a de `Steve_Waugh` não pode ser recalculada (o log guarda só a similaridade contra o rosto errado). Desvio declarado em `DESVIOS_PROTOCOLO_VCAM.md` (item 4). Todos os números antes → depois: `app/results/correcao_selecao_rosto.md`.
 
-**Reexecução.** Nenhuma troca de rosto foi refeita. As reexecuções bloquearam a geração de novas trocas: os 10 quadros do YTF que o FaceFusion não conseguiu trocar na geração original contam como falha, como na rodada publicada.
+**Reexecução.** Nenhuma troca de rosto foi refeita. As reexecuções bloquearam a geração de novas trocas. Os 10 quadros do YTF que o FaceFusion não conseguiu trocar na geração original (não achou rosto no quadro hospedeiro) continuam sem troca, como na rodada publicada: ficam fora da média do vídeo, e o par é pontuado com os quadros restantes (9 pares; 5 deles entre os 616 blindados).
+
+### 8.9. Figura com os quadros da YTF e conferência do texto contra o código (01/12/2026)
+**Figura nova (pedido do orientador: "faltou uma figura com os frames dos vídeos").** `figuras_qualitativas.py ytf` → `fig_exemplo_ytf.png`. Um ataque da YTF: fonte (quadro central do vídeo A da vítima), os 5 quadros amostrados do vídeo hospedeiro, os mesmos quadros manipulados e os 5 quadros do vídeo B (referência blindada). Par sorteado como o exemplo "típico" da Fig. 8 (|s − mediana| ≤ 0,02, semente 42, entre os 63 pares com os 5 quadros manipulados): **par 553, Pervez_Musharraf (vídeo 4) sobre Ludwig_Ovalle (vídeo 1), referência vídeo 1; s = 0,439 → aceita** (autocorr. 0,654). O s do vídeo é lido do CSV e conferido contra o recálculo; o s por quadro (cada quadro contra o vetor médio da referência) é recalculado. No quadro 4, o FaceFusion trocou o rosto da **outra** pessoa (s = 0,050), e o vídeo foi aceito mesmo assim: é o caso "seleção do rosto pelo gerador" (monografia §6.11).
+
+**Conferência do Cap. 5 da monografia contra o código.** Confere: versões do ambiente; pesos yolov8n-face v1.0.0; regra de seleção do rosto; alinhamento LMedS ao gabarito ArcFace em BGR; jeito 1 (recorte cru + RGB); média dos vetores por vídeo; nota da Fig. 2 (ArcFace 112×112 na fonte, projeção pela matriz do inswapper, alvo em 128×128, máscara de caixa com borda suavizada); LFW (pares oficiais, 3.000 swaps sem repetição, 1.409 fontes, ≥ 2 fotos, semente 42); YTF (1.000 pares, 384 descartes todos por vídeo único → 616); condição emulada (troca em todo quadro, alinhamento pelos 5 pontos do detector do FaceFusion, YOLO só no controle, HUD com 0,45/0,60); câmera virtual (processos independentes, hash blake2b para repetidos, atacante vê só o tempo); plano (fotoA `_0001`, fotoB `_0002`); controles; Eq. 2.4 e 4.2; Wilson; Wilcoxon bilateral. O recorte cru de reserva do jeito 2 (quando não há 5 pontos) **nunca** foi usado: 0 de 13.233 imagens da LFW.
+
+Divergências (nenhuma muda resultado; as quatro primeiras pedem ajuste no texto; as duas últimas foram resolvidas no repositório em 01/12/2026):
+
+| Ponto | O que o código faz | Efeito |
+|---|---|---|
+| Linha de base YTF, "5.000 pares" | `generate_pairs` sorteia **com reposição**, fora da divisão oficial: 2.500 sorteios genuínos = **1.436 pares distintos**; 2.500 impostores, todos distintos | Limiares vêm só dos impostores → **iguais**, e todas as ASR também. Sem repetidos: AUC 0,9848 → 0,9843; EER 3,56% → 3,63%; GAR @FAR1% 94,3% → 94,5%, @FAR0,1% 92,5% → 92,7% |
+| "Cinco quadros amostrados uniformemente" e "quadro central" | Quadros ordenados pelo **nome do arquivo**; em 681 dos 3.425 vídeos (~20%) essa ordem não é a temporal (ex.: `Aaron_Sorkin/0`, quadros 57–126 → "uniformes" 100, 117, 64, 81, 99; "central" 65). 298 dos 616 pares têm ao menos um vídeo assim | Mesma regra na linha de base, na fonte, no hospedeiro e na referência; continuam 5 quadros distintos do mesmo vídeo. Refazer exigiria gerar de novo os swaps da YTF |
+| "A troca é aplicada a cinco quadros" | Em 9 dos 1.000 pares (5 dos 616), o FaceFusion não achou rosto em parte dos quadros hospedeiros; a média usa os quadros trocados restantes | Declarar em uma oração |
+| FaceNet: "detecção e alinhamento por MTCNN" | O MTCNN do `facenet-pytorch` **só recorta** a caixa (margem 14) e redimensiona para 160×160; padronização (x − 127,5)/128 | Corrigir a frase na monografia. No repositório, o comentário de `facenet_crosscheck.py` e a descrição em `facenet_crosscheck.txt` já foram corrigidos (reexecução com números idênticos) |
+| Mann-Whitney e d de Cohen do cenário ao vivo | Não havia script no repositório que os calculasse | **Resolvido:** `app/separacao_sessoes_ao_vivo.py` → `separacao_ataque_controle.txt`. Confere com o texto: emulada d = 7,95, U = 210, p = 1,29×10⁻⁸; câmera virtual d = 8,19, U = 225, p = 6,45×10⁻⁹ |
 
 ---
 
@@ -351,5 +371,5 @@ Fecha as duas limitações da condição emulada (o alvo não via o deepfake; o 
 4. **Como rodar** — comandos exatos, o que geram, tempo e VRAM.
 5. **Resultados** — arquivos em `app/results/`, self (não reportar) vs blindado (reportar), números finais.
 6. **Real-time passo a passo** — fluxo de um frame com arquivo/função de cada etapa.
-7. **Limitações** — cadastro pequeno, 384 YTF pulados, ambiente perdido, PoC, multi-face.
-8. **Adendo pós-revisão** — terminologia, descartes, controles, 2º verificador, multi-sessão, câmera virtual e §8.8 correção da seleção do rosto.
+7. **Limitações** — cadastro pequeno, 384 YTF pulados, ambiente perdido, PoC, multi-face, pares e quadros da linha de base YTF.
+8. **Adendo pós-revisão** — terminologia, descartes, controles, 2º verificador, multi-sessão, câmera virtual, §8.8 correção da seleção do rosto e §8.9 figura dos quadros da YTF + conferência do texto contra o código.
