@@ -70,3 +70,5 @@ results/
 app/results/**/*.mp4
 app/results/*.mp4
 
+# imagens da captura ilustrativa do cenário ao vivo NÃO entram no repo (mostram o rosto da atacante)
+app/results/figuras_qualitativas/captura_ilustrativa/
