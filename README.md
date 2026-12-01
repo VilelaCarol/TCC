@@ -16,7 +16,8 @@ Red teaming de um sistema de **verificação facial** contra ataques de **deepfa
 
 - Python **3.11** (venv `uv`), **torch 2.6.0+cu124**, **FaceFusion 3.6.1**, onnxruntime-gpu 1.24.4; GPU RTX 4050 Laptop (6 GB).
 - Modelo: **AdaFace IR-50 WebFace4M**, checkpoint **local** (`data/models/adaface_ir50_webface4m.ckpt`).
-- Datasets (`data/`), pesos, `facefusion/` e a `.venv` ficam **fora do Git** (ver `.gitignore`).
+- Datasets (`data/`), pesos, `facefusion/` e a `.venv` ficam **fora do Git** (ver `.gitignore`), assim como os vídeos e as capturas ilustrativas do cenário ao vivo (mostram o rosto da atacante).
+- O estado do repositório antes da correção da seleção do rosto (28/11/2026) está marcado pela etiqueta `tcc-versao-anterior`.
 
 ## Resultados finais (blindado + calibrado por FAR)
 
@@ -45,7 +46,7 @@ N_BASE_EACH=500 N_ATTACK=300 .venv/bin/python app/ablation_ytf.py
 .venv/bin/python app/blindar_refs.py && .venv/bin/python app/figura_distribuicoes.py
 # Figuras da monografia (calibração do limiar, ROC, ASR×limiar, e fig3 = tempo real por câmera virtual c/ emulada sobreposta) — só CPU, lê os CSVs
 .venv/bin/python app/figuras_monografia.py
-# Figuras com imagens (exemplos LFW, Steve_Waugh, controles, alinhamento, pose, série temporal, exemplo YTF com os quadros) — app/results/figuras_qualitativas/
+# Figuras com imagens (exemplos LFW, Steve_Waugh, controles, alinhamento, pose, série temporal; exemplo YTF com os quadros, fora da monografia) — app/results/figuras_qualitativas/
 .venv/bin/python app/figuras_qualitativas.py
 # Segundo verificador (FaceNet)
 .venv/bin/python app/facenet_crosscheck.py
